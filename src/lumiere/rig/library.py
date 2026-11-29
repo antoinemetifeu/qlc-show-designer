@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import sys
+import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -10,23 +10,13 @@ from lumiere.rig.fixture_def import FixtureDef, parse_fixture_def
 
 
 def default_fixture_dirs() -> list[Path]:
-    """Dossiers usuels de QLC+ (ceux qui n'existent pas sont ignorés à l'indexation)."""
-    home = Path.home()
-    if sys.platform == "darwin":
-        return [
-            home / "Library/Application Support/QLC+/Fixtures",
-            Path("/Applications/QLC+.app/Contents/Resources/Fixtures"),
-        ]
-    if sys.platform == "win32":
-        return [
-            home / "QLC+/Fixtures",
-            Path("C:/QLC+5/Fixtures"),
-            Path("C:/QLC+/Fixtures"),
-        ]
-    return [
-        home / ".qlcplus/fixtures",
-        Path("/usr/share/qlcplus/fixtures"),
-        Path("/usr/local/share/qlcplus/fixtures"),
+    """Dossiers de définitions : LUMIERE_FIXTURE_DIRS (séparés par ':') sinon QLC+ sur Mac."""
+    override = os.environ.get("LUMIERE_FIXTURE_DIRS", "")
+    if override.strip():
+        return [Path(p).expanduser() for p in override.split(":") if p.strip()]
+    apps = sorted(Path("/Applications").glob("QLC+*.app"))
+    return [a / "Contents/Resources/Fixtures" for a in apps] + [
+        Path.home() / "Library/Application Support/QLC+/Fixtures"
     ]
 
 

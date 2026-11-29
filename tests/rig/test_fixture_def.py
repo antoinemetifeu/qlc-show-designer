@@ -24,3 +24,24 @@ def test_library_find_exact_and_case_insensitive(data):
 
 def test_library_ignores_missing_dir(tmp_path):
     assert FixtureLibrary([tmp_path / "nope"]).find("a", "b") is None
+
+
+def test_default_dirs_env_override(monkeypatch, tmp_path):
+    from lumiere.rig.library import default_fixture_dirs
+
+    monkeypatch.setenv("LUMIERE_FIXTURE_DIRS", f"{tmp_path}:{tmp_path / 'b'}")
+    assert default_fixture_dirs() == [tmp_path, tmp_path / "b"]
+
+
+def test_default_dirs_without_env(monkeypatch):
+    from lumiere.rig.library import default_fixture_dirs
+
+    monkeypatch.delenv("LUMIERE_FIXTURE_DIRS", raising=False)
+    dirs = default_fixture_dirs()
+    assert dirs[-1].parts[-2:] == ("QLC+", "Fixtures")
+    assert all(d.name == "Fixtures" for d in dirs)
+
+
+def test_library_default_uses_env(monkeypatch, data):
+    monkeypatch.setenv("LUMIERE_FIXTURE_DIRS", str(data))
+    assert FixtureLibrary().find("Generic", "Generic RGB") is not None

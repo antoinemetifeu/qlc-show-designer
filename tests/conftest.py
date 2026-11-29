@@ -1,7 +1,9 @@
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
+import soundfile as sf
 
 from lumiere.rig.library import FixtureLibrary
 
@@ -23,4 +25,44 @@ def rig_in_accented_dir(tmp_path: Path) -> Path:
     target = tmp_path / "Été avec espaces" / "rig_simple.qxw"
     target.parent.mkdir()
     shutil.copy(DATA / "rig_simple.qxw", target)
+    return target
+
+
+SR = 22050
+
+
+@pytest.fixture
+def click120(tmp_path: Path) -> Path:
+    """30 s click track at 120 BPM (10 ms 1 kHz pulses every 0.5 s)."""
+    n = 30 * SR
+    y = np.zeros(n, dtype=np.float32)
+    pulse_len = int(0.01 * SR)
+    pulse = 0.8 * np.sin(2 * np.pi * 1000 * np.arange(pulse_len) / SR)
+    for k in range(60):
+        start = int(k * 0.5 * SR)
+        y[start : start + pulse_len] = pulse[: n - start][:pulse_len]
+    target = tmp_path / "Mes morceaux" / "Été 120.wav"
+    target.parent.mkdir()
+    sf.write(target, y, SR)
+    return target
+
+
+@pytest.fixture
+def silence3s(tmp_path: Path) -> Path:
+    target = tmp_path / "silence.wav"
+    sf.write(target, np.zeros(3 * SR, dtype=np.float32), SR)
+    return target
+
+
+@pytest.fixture
+def pink20s(tmp_path: Path) -> Path:
+    rng = np.random.default_rng(0)
+    n = 20 * SR
+    spec = np.fft.rfft(rng.standard_normal(n))
+    f = np.arange(len(spec), dtype=float)
+    f[0] = 1
+    y = np.fft.irfft(spec / np.sqrt(f), n)
+    y = (0.5 * y / np.max(np.abs(y))).astype(np.float32)
+    target = tmp_path / "pink.wav"
+    sf.write(target, y, SR)
     return target

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE FixtureDefinition>
+<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">
+ <Creator>
+  <Name>lumiere tests</Name>
+  <Version>1</Version>
+  <Author>lumiere</Author>
+ </Creator>
+ <Manufacturer>Test</Manufacturer>
+ <Model>Test Spot</Model>
+ <Type>Moving Head</Type>
+ <Channel Name="Pan"><Group Byte="0">Pan</Group></Channel>
+ <Channel Name="Pan fine"><Group Byte="1">Pan</Group></Channel>
+ <Channel Name="Tilt"><Group Byte="0">Tilt</Group></Channel>
+ <Channel Name="Tilt fine"><Group Byte="1">Tilt</Group></Channel>
+ <Channel Name="Pan/Tilt speed"><Group Byte="0">Speed</Group></Channel>
+ <Channel Name="Dimmer"><Group Byte="0">Intensity</Group></Channel>
+ <Channel Name="Shutter"><Group Byte="0">Shutter</Group></Channel>
+ <Channel Name="Colour wheel"><Group Byte="0">Colour</Group></Channel>
+ <Channel Name="Gobo wheel"><Group Byte="0">Gobo</Group></Channel>
+ <Mode Name="9ch">
+  <Channel Number="0">Pan</Channel>
+  <Channel Number="1">Pan fine</Channel>
+  <Channel Number="2">Tilt</Channel>
+  <Channel Number="3">Tilt fine</Channel>
+  <Channel Number="4">Pan/Tilt speed</Channel>
+  <Channel Number="5">Dimmer</Channel>
+  <Channel Number="6">Shutter</Channel>
+  <Channel Number="7">Colour wheel</Channel>
+  <Channel Number="8">Gobo wheel</Channel>
+ </Mode>
+</FixtureDefinition>

@@ -1,0 +1,35 @@
+[project]
+name = "lumiere"
+version = "0.1.0"
+description = "MCP server and tools to design concert light shows in QLC+ 5"
+authors = [
+    { name = "Antoine Metifeu", email = "13207099+antoinemetifeu@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.29.0",
+    "librosa>=1.0.1",
+    "mcp>=2.3.0",
+    "numpy>=2.5.5",
+    "pydantic>=2.14.4",
+    "soundfile>=0.14.0",
+    "websockets>=17.4",
+]
+
+[project.scripts]
+lumiere-mcp = "lumiere.mcp_server:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "aiohttp>=3.14.5",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]

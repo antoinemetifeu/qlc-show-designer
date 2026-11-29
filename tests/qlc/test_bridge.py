@@ -1,0 +1,88 @@
+import asyncio
+
+import pytest
+
+from lumiere.qlc.bridge import FunctionInfo, QlcBridge, QlcUnavailable, parse_functions
+
+
+async def test_ping(fake_qlc):
+    assert await QlcBridge(port=fake_qlc.port).ping() is True
+
+
+async def test_ping_unavailable():
+    assert await QlcBridge(port=1).ping() is False
+
+
+async def test_load_project(fake_qlc):
+    b = QlcBridge(port=fake_qlc.port)
+    await b.load_project(b"<Workspace/>")
+    assert fake_qlc.last_project == b"<Workspace/>"
+    assert fake_qlc.project_loaded
+
+
+async def test_load_project_timeout(fake_qlc):
+    fake_qlc.load_delay = 5
+    b = QlcBridge(port=fake_qlc.port)
+    with pytest.raises(TimeoutError, match="QLC"):
+        await b.load_project(b"<Workspace/>", wait=0.6)
+
+
+async def test_functions_roundtrip(fake_qlc):
+    fake_qlc.functions = {3: "IA/Démo/Show", 7: "Rouge|Bleu"}
+    b = QlcBridge(port=fake_qlc.port)
+    assert await b.list_functions() == [
+        FunctionInfo(3, "IA/Démo/Show"),
+        FunctionInfo(7, "Rouge|Bleu"),
+    ]
+    await b.set_function_running(3, True)
+    assert await b.get_function_status(3) == "Running"
+    await b.set_function_running(3, False)
+    assert await b.get_function_status(3) == "Stopped"
+
+
+async def test_empty_functions(fake_qlc):
+    assert await QlcBridge(port=fake_qlc.port).list_functions() == []
+
+
+def test_parse_functions_edge_cases():
+    assert parse_functions([]) == []
+    assert parse_functions([""]) == []
+    assert parse_functions(["1", "A", "2", "B"]) == [FunctionInfo(1, "A"), FunctionInfo(2, "B")]
+    assert parse_functions(["1", "A", "b", "2", "C"]) == [FunctionInfo(1, "A|b"), FunctionInfo(2, "C")]
+    assert parse_functions(["1", "2024"]) == [FunctionInfo(1, "2024")]
+    assert parse_functions(["1", "A", "2"]) == [FunctionInfo(1, "A|2")]
+
+
+async def test_unavailable():
+    with pytest.raises(QlcUnavailable, match="-w"):
+        await QlcBridge(port=1).list_functions()
+
+
+async def test_unavailable_load_project():
+    with pytest.raises(QlcUnavailable, match="-w"):
+        await QlcBridge(port=1).load_project(b"<Workspace/>")
+
+
+async def test_http_without_websocket_is_unavailable(fake_qlc):
+    # Serveur HTTP qui répond 404 sur /qlcplusWS (QLC+ lancé sans -w, autre service)
+    async def handle(reader, writer):
+        await reader.read(1024)
+        writer.write(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        await writer.drain()
+        writer.close()
+
+    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    try:
+        with pytest.raises(QlcUnavailable, match="-w"):
+            await QlcBridge(port=port).list_functions()
+    finally:
+        server.close()
+        await server.wait_closed()
+
+
+def test_from_env(monkeypatch):
+    monkeypatch.setenv("LUMIERE_QLC_HOST", "10.0.0.5")
+    monkeypatch.setenv("LUMIERE_QLC_PORT", "1234")
+    b = QlcBridge.from_env()
+    assert (b.host, b.port) == ("10.0.0.5", 1234)

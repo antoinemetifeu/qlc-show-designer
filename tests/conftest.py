@@ -1,4 +1,5 @@
 import shutil
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -8,6 +9,9 @@ import soundfile as sf
 from lumiere.rig.library import FixtureLibrary
 
 DATA = Path(__file__).parent / "data"
+sys.path.insert(0, str(Path(__file__).parent / "qlc"))
+
+from fake_qlc import FakeQlc  # noqa: E402
 
 
 @pytest.fixture
@@ -83,3 +87,13 @@ def pad10s(tmp_path: Path) -> Path:
     target = tmp_path / "pad10.wav"
     sf.write(target, y.astype(np.float32), SR)
     return target
+
+
+@pytest.fixture
+async def fake_qlc():
+    server = FakeQlc()
+    await server.start()
+    try:
+        yield server
+    finally:
+        await server.stop()

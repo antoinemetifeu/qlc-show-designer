@@ -30,3 +30,10 @@ Réalisée le 2026-11-29 avec QLC+ 5.3.1 (`/Applications/QLC+.app`, exécutable 
 - **Vue 2D** : les projecteurs de la scène active s'allument avec la bonne couleur.
 - **Pas encore vérifié** : démarrage d'un Show à un temps donné (l'API ne semble pas le permettre, à traiter en J1 via un Show de prévisualisation) ; rendu de la vue 3D pendant la lecture ; perte des modifications non enregistrées au rechargement (comportement attendu : le projet est remplacé).
 
+
+### Vérifications complémentaires (après la revue finale)
+
+- **Le chemin `IA/…` survit à un réenregistrement par QLC+** : projet généré par `build_demo`, rouvert avec `qlcplus5 -o … -w` puis ⌘S. Les 7 fonctions gardent `Path="IA/Démo"`, et le fichier réenregistré est identique au nôtre à l'indentation près (même ordre d'attributs, mêmes valeurs). Conséquence pour J1 : les empreintes du manifeste peuvent porter sur une forme canonique simple (XML sans espaces) ; reste à vérifier ce que QLC+ normalise quand un humain modifie un élément.
+- **Kit et éléments non générés intacts** après génération, chargement et réenregistrement (15 projecteurs, 5 groupes, monitor 3D).
+- **Page de console « IA – Démo »** : visible dans QLC+ à côté des pages 1 à 4, 5 boutons ; un clic sur « Contres – bleu » lance bien la scène correspondante (`getFunctionStatus` → `Running`).
+- **Audio** : `<Source>fishin.ogg</Source>` relatif au projet, relu sans erreur par QLC+.

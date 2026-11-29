@@ -122,19 +122,20 @@ def analyze_song(
 ) -> SongAnalysis:
     path = Path(path)
     cache_dir = cache_dir if cache_dir is not None else cache.DEFAULT_CACHE_DIR
-    key = cache.file_sha256(path)
-    if use_allin1:
-        key_suffix = ""
-    else:
-        key_suffix = "-librosa"
-    cached = cache.read_cache(cache_dir, key + key_suffix)
+    sha = cache.file_sha256(path)
+    # Entries under the plain key are always All-In-One results; librosa-only
+    # results (requested or fallback) live under "-librosa" so that a later
+    # All-In-One success is never masked by a stale fallback.
+    read_key = sha if use_allin1 else f"{sha}-librosa"
+    cached = cache.read_cache(cache_dir, read_key)
     if cached is not None:
         try:
             return SongAnalysis.model_validate_json(cached)
         except ValueError:
             pass
     analysis = _compute(path, use_allin1)
-    cache.write_cache(cache_dir, key + key_suffix, analysis.model_dump_json())
+    out_key = sha if analysis.structure_source == "allin1" else f"{sha}-librosa"
+    cache.write_cache(cache_dir, out_key, analysis.model_dump_json())
     return analysis
 
 

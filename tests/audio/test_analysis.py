@@ -41,3 +41,30 @@ def test_pink_noise_contiguous_sections(pink20s):
     a = analyze_song(pink20s, use_allin1=False)
     assert a.sections[0].start == 0 and a.sections[-1].end == pytest.approx(a.duration)
     assert all(0.0 <= e <= 1.0 for e in a.energy)
+
+
+@pytest.mark.parametrize("fixture", ["silence10s", "pad10s"])
+def test_no_beat_long_enough(fixture, request):
+    path = request.getfixturevalue(fixture)
+    a = analyze_song(path, use_allin1=False)
+    assert a.duration >= 5.0
+    assert a.beats == [] and a.tempo == 0.0
+    assert len(a.sections) == 1 and a.sections[0].label == "partie_1"
+
+
+def test_fallback_not_cached_under_allin1_key(click120, tmp_path, monkeypatch):
+    from lumiere.audio import cache
+    from lumiere.audio.structure import Section
+
+    cache_dir = tmp_path / "cache"
+    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: None)
+    assert analyze_song(click120, cache_dir=cache_dir).structure_source == "librosa"
+    assert cache.read_cache(cache_dir, cache.file_sha256(click120)) is None
+
+    fake = ([0.0, 2.0], [Section(label="intro", start=0.0, end=10.0),
+                         Section(label="verse", start=10.0, end=20.0)])
+    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: fake)
+    a = analyze_song(click120, cache_dir=cache_dir)
+    assert a.structure_source == "allin1"
+    assert a.sections[0].start == 0 and a.sections[-1].end == pytest.approx(a.duration)
+    assert analyze_song(click120, cache_dir=cache_dir).structure_source == "allin1"

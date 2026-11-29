@@ -66,3 +66,20 @@ def pink20s(tmp_path: Path) -> Path:
     target = tmp_path / "pink.wav"
     sf.write(target, y, SR)
     return target
+
+
+@pytest.fixture
+def silence10s(tmp_path: Path) -> Path:
+    target = tmp_path / "silence10.wav"
+    sf.write(target, np.zeros(10 * SR, dtype=np.float32), SR)
+    return target
+
+
+@pytest.fixture
+def pad10s(tmp_path: Path) -> Path:
+    """10 s sustained 220 Hz sine with slow fades: no pulse."""
+    t = np.arange(10 * SR) / SR
+    y = 0.4 * np.sin(2 * np.pi * 220 * t) * np.minimum(1, np.minimum(t, 10 - t))
+    target = tmp_path / "pad10.wav"
+    sf.write(target, y.astype(np.float32), SR)
+    return target

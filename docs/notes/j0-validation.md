@@ -20,4 +20,13 @@
 
 ## Validation de bout en bout
 
-À compléter (validation réelle avec QLC+ 5, Task 6 étapes 5-6).
+Réalisée le 2026-11-29 avec QLC+ 5.3.1 (`/Applications/QLC+.app`, exécutable `Contents/MacOS/qlcplus5`), lancé avec `-o <projet> -w`.
+
+- **Lancement** : `"/Applications/QLC+.app/Contents/MacOS/qlcplus5" -o <projet.qxw> -w` (ou `open -n -a "QLC+" --args -o <projet.qxw> -w`). L'interface web répond sur `127.0.0.1:9999` sans authentification.
+- **Kits de test** : `examples/rigs/rock.qxw` (15 projecteurs, 5 groupes) et `examples/rigs/dj.qxw` (18 projecteurs, 4 groupes), écrits à la main puis réenregistrés par QLC+. `build_rig` les lit avec la vraie bibliothèque QLC+ (capacités correctes : lyres `pan_tilt/gobo/color_wheel`, PAR `rgb`, blinders `dimmer/strobe`).
+- **Chaîne complète** sur une copie du kit rock et un morceau de test (« Let's Go Fishin' », exemple librosa, 2:13) : `read_rig` → `analyze_song` (117 BPM, 5 parties, 2,3 s, repli librosa car l'extra All-In-One n'est pas installé dans l'environnement de base) → `build_demo` (5 scènes, Show 133 s, page de console, sauvegarde `.bak.qxw`) → `load_in_qlc` (0,4 s, 7 fonctions) → `play("IA/Démo/Démo")`.
+- **`/loadProject`** : charge à chaud sans relancer QLC+, `isProjectLoaded` passe à `true` en moins d'une seconde. Le titre de la fenêtre QLC+ garde l'ancien nom de fichier : un ⌘S dans QLC+ après un chargement web écraserait donc le fichier affiché dans le titre, pas le projet chargé. À signaler à l'utilisateur.
+- **Synchro** : en interrogeant `getFunctionStatus` toutes les 5 s pendant la lecture, la scène 1 reste active jusqu'à ~0:49, la scène 2 prend le relais (partie 0:49–0:53), puis la scène 3 : les changements suivent les parties de l'analyse. Pas de dérive visible sur la première minute ; à mesurer précisément au jalon J1.
+- **Vue 2D** : les projecteurs de la scène active s'allument avec la bonne couleur.
+- **Pas encore vérifié** : démarrage d'un Show à un temps donné (l'API ne semble pas le permettre, à traiter en J1 via un Show de prévisualisation) ; rendu de la vue 3D pendant la lecture ; perte des modifications non enregistrées au rechargement (comportement attendu : le projet est remplacé).
+

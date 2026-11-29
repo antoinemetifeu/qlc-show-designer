@@ -31,17 +31,16 @@ class VcButton:
 
 
 def _check(name: str, path: str) -> None:
-    if "|" in name:
-        raise ValueError(f"'|' interdit dans le nom : {name!r}")
+    if "|" in name or "|" in path:
+        raise ValueError(f"'|' interdit dans le nom ou le chemin : {name!r}, {path!r}")
     if not path.startswith("IA/"):
         raise ValueError(f"le chemin d'une fonction générée doit commencer par 'IA/' : {path!r}")
 
 
 def _new_function(ws: Workspace, ftype: str, name: str, path: str) -> ET.Element:
+    """Build a Function element (not yet inserted: callers insert once fully built)."""
     _check(name, path)
-    func = ET.Element(q("Function"), {"ID": str(ws.next_function_id()), "Type": ftype, "Name": name, "Path": path})
-    ws.insert_function(func)
-    return func
+    return ET.Element(q("Function"), {"ID": str(ws.next_function_id()), "Type": ftype, "Name": name, "Path": path})
 
 
 def _sub(parent: ET.Element, tag: str, attrs: dict[str, str] | None = None, text: str | None = None) -> ET.Element:
@@ -60,17 +59,19 @@ def add_scene(ws: Workspace, name: str, path: str, values: dict[tuple[int, int],
     for fid in sorted(by_fixture):
         chans = by_fixture[fid]
         _sub(func, "FixtureVal", {"ID": str(fid)}, ",".join(f"{ch},{chans[ch]}" for ch in sorted(chans)))
+    ws.insert_function(func)
     return int(func.get("ID"))
 
 
 def add_audio(ws: Workspace, name: str, path: str, audio_file: Path) -> int:
     audio_file = Path(audio_file).resolve()
     func = _new_function(ws, "Audio", name, path)
-    info = sf.info(str(audio_file))
+    info = sf.info(str(audio_file))  # may raise: nothing inserted yet
     duration = round(info.frames / info.samplerate * 1000)
     _sub(func, "Speed", {"FadeIn": "0", "FadeOut": "0", "Duration": str(duration)})
     _sub(func, "RunOrder", text="SingleShot")
     _sub(func, "Source", text=str(audio_file))
+    ws.insert_function(func)
     ws.audio_sources[func] = audio_file
     return int(func.get("ID"))
 
@@ -80,16 +81,18 @@ _COLORS = ["#608053", "#646464", "#5b7ea8", "#a8785b", "#8a5ba8", "#a85b6e"]
 
 def add_show(ws: Workspace, name: str, path: str, bpm: float, tracks: list[ShowTrack]) -> int:
     func = _new_function(ws, "Show", name, path)
-    _sub(func, "TimeDivision", {"Type": "Time", "BPM": str(int(bpm)) if float(bpm).is_integer() else str(bpm)})
-    for tid, track in enumerate(tracks):
+    for track in tracks:
         if "|" in track.name:
             raise ValueError(f"'|' interdit dans le nom : {track.name!r}")
+    _sub(func, "TimeDivision", {"Type": "Time", "BPM": str(int(bpm)) if float(bpm).is_integer() else str(bpm)})
+    for tid, track in enumerate(tracks):
         tel = _sub(func, "Track", {"ID": str(tid), "Name": track.name, "isMute": "0"})
         for item in track.items:
             _sub(tel, "ShowFunction", {
                 "ID": str(item.function_id), "StartTime": str(int(item.start_ms)),
                 "Duration": str(int(item.duration_ms)), "Color": _COLORS[tid % len(_COLORS)],
             })
+    ws.insert_function(func)
     return int(func.get("ID"))
 
 
@@ -98,11 +101,17 @@ COLUMNS = 8
 
 
 def _next_widget_id(vc: ET.Element) -> int:
-    ids = [int(e.get("ID")) for e in vc.iter() if e.tag in (q("Button"), q("Frame")) and e.get("ID", "").isdigit()]
+    ids = [int(e.get("ID")) for e in vc.iter()
+           if e.find(q("WindowState")) is not None and e.get("ID", "").isdigit()]
     return max(ids) + 1 if ids else 0
 
 
 def add_vc_page(ws: Workspace, title: str, buttons: list[VcButton]) -> None:
+    for b in buttons:
+        if "|" in b.label:
+            raise ValueError(f"'|' interdit dans le nom : {b.label!r}")
+    if "|" in title:
+        raise ValueError(f"'|' interdit dans le nom : {title!r}")
     root = ws.root
     vc = root.find(q("VirtualConsole"))
     if vc is None:
@@ -122,8 +131,6 @@ def add_vc_page(ws: Workspace, title: str, buttons: list[VcButton]) -> None:
             _sub(page, tag, text=val)
     next_id = _next_widget_id(vc)
     for i, b in enumerate(buttons):
-        if "|" in b.label:
-            raise ValueError(f"'|' interdit dans le nom : {b.label!r}")
         col, row = i % COLUMNS, i // COLUMNS
         btn = _sub(page, "Button", {"Caption": b.label, "ID": str(next_id + i)})
         _sub(btn, "WindowState", {

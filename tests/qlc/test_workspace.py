@@ -115,3 +115,39 @@ def test_scene_values_sorted_per_fixture(reference):
     sid = add_scene(ws, "S", "IA/x", {(1, 2): 5, (0, 3): 255, (0, 0): 10})
     f = [f for f in ws.engine.findall(q("Function")) if f.get("ID") == str(sid)][0]
     assert [(v.get("ID"), v.text) for v in f.findall(q("FixtureVal"))] == [("0", "0,10,3,255"), ("1", "2,5")]
+
+
+def test_save_elsewhere_audio_source_resolves(reference, tmp_path, short_wav):
+    ws = Workspace.load(reference)
+    add_audio(ws, "Piste", "IA/x", short_wav)
+    out = tmp_path / "autre" / "dossier" / "p.qxw"
+    out.parent.mkdir(parents=True)
+    ws.save(out, backup=False)
+    src = [f for f in Workspace.load(out).engine.findall(q("Function")) if f.get("Path")][0].find(q("Source")).text
+    assert (out.parent / src).resolve() == short_wav.resolve()
+
+
+def test_failed_adds_leave_workspace_unchanged(reference, tmp_path, short_wav):
+    ws = Workspace.load(reference)
+    before = ws.functions()
+    vc_before = ET.tostring(ws.root.find(q("VirtualConsole")))
+    with pytest.raises(ValueError):
+        add_show(ws, "S", "IA/x", 120, [ShowTrack("a|b", [])])
+    with pytest.raises(ValueError):
+        add_scene(ws, "S", "IA|x", {})
+    with pytest.raises(Exception):
+        add_audio(ws, "A", "IA/x", tmp_path / "missing.wav")
+    with pytest.raises(ValueError):
+        add_vc_page(ws, "P", [VcButton("ok", 0), VcButton("a|b", 0)])
+    assert ws.functions() == before
+    assert ET.tostring(ws.root.find(q("VirtualConsole"))) == vc_before
+
+
+def test_widget_ids_unique_across_widget_types(reference):
+    ws = Workspace.load(reference)
+    page = ws.root.find(q("VirtualConsole")).find(q("Frame"))
+    slider = ET.SubElement(page, q("Slider"), {"Caption": "s", "ID": "7"})
+    ET.SubElement(slider, q("WindowState"), {"Visible": "True"})
+    add_vc_page(ws, "P", [VcButton("b", 0)])
+    ids = [b.get("ID") for b in ws.root.iter(q("Button"))]
+    assert "7" not in ids and ids == ["0", "8"]

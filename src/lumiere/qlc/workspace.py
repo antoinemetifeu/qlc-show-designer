@@ -78,23 +78,28 @@ class Workspace:
                 self.audio_sources.pop(f, None)
         vc = self.root.find(q("VirtualConsole"))
         if vc is not None and removed:
+            targets = []
             for parent in vc.iter():
-                for child in list(parent):
+                for child in parent:
                     if child.tag != q("Button"):
                         continue
                     fn = child.find(q("Function"))
                     if fn is not None and fn.get("ID") in removed:
-                        parent.remove(child)
+                        targets.append((parent, child))
+            for parent, child in targets:
+                parent.remove(child)
         return len(removed)
 
-    def to_bytes(self) -> bytes:
-        self._relativize_audio()
+    def to_bytes(self, base: Path | None = None) -> bytes:
+        """Serialize; generated audio Sources are made relative to `base` (folder of the target file)."""
+        if base is None and self.path is not None:
+            base = Path(self.path).resolve().parent
+        self._relativize_audio(base)
         ET.indent(self.tree, space=" ")
         body = ET.tostring(self.root, encoding="unicode")
         return ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE Workspace>\n' + body).encode("utf-8")
 
-    def _relativize_audio(self, base: Path | None = None) -> None:
-        base = base or (self.path.parent if self.path else None)
+    def _relativize_audio(self, base: Path | None) -> None:
         for func, audio in self.audio_sources.items():
             source = func.find(q("Source"))
             if source is None:
@@ -114,7 +119,6 @@ class Workspace:
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
             bak = path.with_name(f"{path.stem}.{stamp}.bak.qxw")
             bak.write_bytes(path.read_bytes())
-        self._relativize_audio(path.resolve().parent)
-        path.write_bytes(self.to_bytes())
+        path.write_bytes(self.to_bytes(path.resolve().parent))
         self.path = path
         return bak

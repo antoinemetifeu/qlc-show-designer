@@ -67,7 +67,7 @@ class FixtureLibrary:
             return None
         try:
             return parse_fixture_def(path)
-        except (ET.ParseError, OSError):
+        except (ET.ParseError, OSError, ValueError):
             return None
 
 

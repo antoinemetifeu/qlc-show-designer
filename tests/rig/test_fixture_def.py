@@ -45,3 +45,16 @@ def test_default_dirs_without_env(monkeypatch):
 def test_library_default_uses_env(monkeypatch, data):
     monkeypatch.setenv("LUMIERE_FIXTURE_DIRS", str(data))
     assert FixtureLibrary().find("Generic", "Generic RGB") is not None
+
+
+def test_malformed_qxf_is_not_fatal(data, tmp_path, rig_in_accented_dir):
+    from lumiere.rig.model import build_rig
+
+    text = (data / "Generic-Generic-RGB.qxf").read_text()
+    assert 'Number="0"' in text
+    (tmp_path / "bad.qxf").write_text(text.replace('Number="0"', 'Number="x"', 1))
+    lib = FixtureLibrary([tmp_path])
+    assert lib.find("Generic", "Generic RGB") is None
+    rig = build_rig(rig_in_accented_dir, lib)
+    assert rig.fixtures[0].capabilities == {"inconnu"}
+    assert any("définition introuvable" in w for w in rig.warnings)

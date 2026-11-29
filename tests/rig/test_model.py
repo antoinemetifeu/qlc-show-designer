@@ -11,6 +11,12 @@ def test_build_rig(rig_in_accented_dir, library):
     assert rig.fixtures[5].address == 25 and rig.fixtures[5].universe == 0
 
 
+def test_summary_is_one_based(rig_in_accented_dir, library):
+    rig = build_rig(rig_in_accented_dir, library)
+    f = rig.fixtures[5]
+    assert f"univers {f.universe + 1} adresse {f.address + 1}" in summarize_rig(rig)
+
+
 def test_group_fixture_ids_unique_in_order(tmp_path, library):
     qxw = tmp_path / "p.qxw"
     qxw.write_text(

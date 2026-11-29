@@ -91,3 +91,14 @@ def test_installed_but_failing_allin1_recomputes(click120, tmp_path, monkeypatch
     )
     analyze_song(click120, cache_dir=cache_dir)
     assert calls  # All-In-One was tried again, not masked by the cached fallback
+
+
+def test_cache_write_failure_keeps_analysis(click120, tmp_path, monkeypatch):
+    from lumiere.audio import cache
+
+    def boom(*a, **k):
+        raise OSError("disque en lecture seule")
+
+    monkeypatch.setattr(cache, "write_cache", boom)
+    result = analyze_song(click120, cache_dir=tmp_path / "c", use_allin1=False)
+    assert result.tempo > 0

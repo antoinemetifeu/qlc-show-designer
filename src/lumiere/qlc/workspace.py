@@ -68,7 +68,21 @@ class Workspace:
                 return
         engine.append(func)
 
-    def remove_generated(self, prefix: str = "IA/") -> int:
+    def generated_ids(self, prefix: str = "IA/") -> dict[tuple[str, str], int]:
+        """(Path, Name) -> ID of the generated functions (first one wins on duplicates)."""
+        out: dict[tuple[str, str], int] = {}
+        for f in self._function_elements():
+            path = f.get("Path", "")
+            if path.startswith(prefix):
+                out.setdefault((path, f.get("Name", "")), int(f.get("ID", "-1")))
+        return out
+
+    def remove_generated(self, prefix: str = "IA/", vc_titles: tuple[str, ...] = ("IA", "IA – Démo")) -> int:
+        """Remove generated functions and the VC buttons pointing at them *on generated pages*.
+
+        Buttons on the user's own pages are left alone (they keep pointing at the same ID when
+        the generated function is re-created with its previous ID).
+        """
         engine = self.engine
         removed: set[str] = set()
         for f in self._function_elements():
@@ -79,7 +93,8 @@ class Workspace:
         vc = self.root.find(q("VirtualConsole"))
         if vc is not None and removed:
             targets = []
-            for parent in vc.iter():
+            pages = [fr for fr in vc.findall(q("Frame")) if fr.get("Caption") in vc_titles]
+            for parent in (p for page in pages for p in page.iter()):
                 for child in parent:
                     if child.tag != q("Button"):
                         continue

@@ -134,7 +134,7 @@ def summarize_rig(rig: RigModel) -> str:
         caps = ", ".join(sorted(f.capabilities))
         lines.append(
             f"- #{f.id} {f.name} — {f.manufacturer} {f.model} ({f.mode}), "
-            f"univers {f.universe} adresse {f.address} : {caps}"
+            f"univers {f.universe + 1} adresse {f.address + 1} : {caps}"
         )
     if rig.warnings:
         lines.append("Avertissements :")

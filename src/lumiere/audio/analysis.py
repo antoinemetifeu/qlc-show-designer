@@ -141,7 +141,10 @@ def analyze_song(
             continue
     analysis = _compute(path, use_allin1)
     out_key = sha if analysis.structure_source == "allin1" else f"{sha}-librosa"
-    cache.write_cache(cache_dir, out_key, analysis.model_dump_json())
+    try:
+        cache.write_cache(cache_dir, out_key, analysis.model_dump_json())
+    except OSError:
+        pass  # a failing cache must never discard a finished analysis
     return analysis
 
 

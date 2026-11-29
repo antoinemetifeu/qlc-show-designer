@@ -73,7 +73,8 @@ async def test_build_demo_then_load(fake_qlc, reference_copy, click120, monkeypa
     assert "IA/Démo" in report and "scène" in report and "QLC+" in report
     fake_qlc.functions = {1: "Démo"}
     msg = await load_in_qlc(str(reference_copy))
-    assert "Projet chargé dans QLC+ (1 fonctions)" in msg or "(1 fonction" in msg
+    assert "Projet chargé dans QLC+ (1 fonction)." in msg
+    assert "garde le nom du fichier ouvert au lancement" in msg and "-o <projet> -w" in msg
     assert b"IA/" in fake_qlc.last_project
 
 
@@ -115,3 +116,52 @@ async def test_unavailable_everywhere(monkeypatch):
     monkeypatch.setenv("LUMIERE_QLC_PORT", "1")
     for out in (await list_qlc_functions(), await play("x"), await stop("x")):
         assert "-w" in out
+
+
+async def test_build_demo_keeps_user_buttons_and_ids(reference_copy, click120):
+    await build_demo(str(reference_copy), str(click120))
+    ws = Workspace.load(reference_copy)
+    gen = ws.generated_ids()
+    scene_name, scene_id = next((n, i) for (p, n), i in gen.items() if n != "Démo" and n != click120.stem)
+    vc = ws.root.find(q("VirtualConsole"))
+    user_frame = next(f for f in vc.findall(q("Frame")) if f.get("Caption") != "IA – Démo")
+    btn = ET.SubElement(user_frame, q("Button"), {"Caption": "Mon bouton", "ID": "99"})
+    ET.SubElement(btn, q("WindowState"), {"Visible": "True", "X": "0", "Y": "0", "Width": "10", "Height": "10"})
+    ET.SubElement(btn, q("Function"), {"ID": str(scene_id)})
+    ws.save(reference_copy, backup=False)
+
+    await build_demo(str(reference_copy), str(click120))
+    await build_demo(str(reference_copy), str(click120))
+    ws2 = Workspace.load(reference_copy)
+    assert ws2.generated_ids() == gen
+    mine = next(b for b in ws2.root.iter(q("Button")) if b.get("Caption") == "Mon bouton")
+    target = int(mine.find(q("Function")).get("ID"))
+    assert target == scene_id
+    assert any(i == target and p.endswith(scene_name) for i, _, p in ws2.functions())
+
+
+async def test_ambiguity_message_mentions_id(fake_qlc, monkeypatch):
+    monkeypatch.setenv("LUMIERE_QLC_PORT", str(fake_qlc.port))
+    fake_qlc.functions = {3: "Démo", 4: "Démo"}
+    out = await play("Démo")
+    assert "3, 4" in out and 'play("3")' in out
+
+
+async def test_clean_pipe_not_slash():
+    from lumiere.mcp_server import _clean
+
+    assert _clean("a|b") == "a-b"
+
+
+async def test_unsupported_audio_message(reference_copy, tmp_path):
+    bad = tmp_path / "x.m4a"
+    bad.write_bytes(b"junk")
+    out = await build_demo(str(reference_copy), str(bad))
+    assert "Format audio non pris en charge" in out and "wav" in out and "flac" in out
+    assert "Erreur inattendue" not in out
+
+
+def test_httpx_logs_silenced():
+    import logging
+
+    assert logging.getLogger("httpx").level == logging.WARNING

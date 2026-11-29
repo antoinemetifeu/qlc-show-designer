@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import logging
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import soundfile as sf
 from mcp.server.mcpserver import MCPServer
 
 from lumiere.audio import analysis as audio_analysis
@@ -19,10 +21,13 @@ from lumiere.qlc.functions import (
     add_scene,
     add_show,
     add_vc_page,
+    remove_vc_page,
 )
-from lumiere.qlc.workspace import Workspace, q
+from lumiere.qlc.workspace import Workspace
 from lumiere.rig.library import FixtureLibrary
 from lumiere.rig.model import RigModel, build_rig, summarize_rig
+
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 mcp = MCPServer("lumiere")
 
@@ -41,6 +46,11 @@ PALETTE = [
 ]
 
 
+def _audio_formats() -> str:
+    available = sf.available_formats()
+    return ", ".join(f.lower() for f in ("WAV", "FLAC", "OGG", "MP3", "AIFF") if f in available)
+
+
 def _safe(fn):
     """Transforme toute erreur en phrase française : jamais de traceback vers Claude."""
 
@@ -50,6 +60,8 @@ def _safe(fn):
             return await fn(*args, **kwargs)
         except (QlcUnavailable, TimeoutError) as exc:
             return str(exc)
+        except sf.LibsndfileError:
+            return f"Format audio non pris en charge. Formats acceptés : {_audio_formats()}."
         except FileNotFoundError as exc:
             return f"Fichier introuvable : {exc.filename or exc}"
         except ET.ParseError as exc:
@@ -67,7 +79,7 @@ def _tool(fn):
 
 
 def _clean(text: str) -> str:
-    return text.replace("|", "/")
+    return text.replace("|", "-")
 
 
 @_tool
@@ -101,15 +113,6 @@ def _color_values(rig: RigModel, fixture_ids: list[int], color) -> dict[tuple[in
     return values
 
 
-def _remove_vc_page(ws: Workspace, title: str) -> None:
-    vc = ws.root.find(q("VirtualConsole"))
-    if vc is None:
-        return
-    for frame in vc.findall(q("Frame")):
-        if frame.get("Caption") == title:
-            vc.remove(frame)
-
-
 @_tool
 async def build_demo(project_path: str, audio_path: str) -> str:
     """Construit la démo J0 dans le projet : scènes, Show « IA/Démo » calé sur le morceau, page de console."""
@@ -121,8 +124,9 @@ async def build_demo(project_path: str, audio_path: str) -> str:
         return f"Fichier audio introuvable : {audio_path}"
 
     ws = Workspace.load(project)
+    previous = ws.generated_ids()
     ws.remove_generated()
-    _remove_vc_page(ws, VC_TITLE)
+    remove_vc_page(ws, VC_TITLE)
     rig = build_rig(project, FixtureLibrary())
     song = await asyncio.to_thread(audio_analysis.analyze_song, audio)
 
@@ -140,12 +144,15 @@ async def build_demo(project_path: str, audio_path: str) -> str:
         if not values:
             continue
         label = f"{_clean(name)} – {color[0]}"
-        scene_ids.append(add_scene(ws, label, DEMO_PATH, values))
+        scene_ids.append(add_scene(ws, label, DEMO_PATH, values, function_id=previous.pop((DEMO_PATH, label), None)))
         scene_names.append(label)
     if not scene_ids:
         return "Aucun projecteur pilotable trouvé dans le projet : rien n'a été généré."
 
-    audio_id = add_audio(ws, audio.stem.replace("|", "/"), DEMO_PATH, audio)
+    audio_id = add_audio(
+        ws, _clean(audio.stem), DEMO_PATH, audio,
+        function_id=previous.pop((DEMO_PATH, _clean(audio.stem)), None),
+    )
     audio_ms = round(song.duration * 1000)
     light = ShowTrack("Lumière")
     for i, section in enumerate(song.sections):
@@ -157,6 +164,7 @@ async def build_demo(project_path: str, audio_path: str) -> str:
     add_show(
         ws, DEMO_NAME, DEMO_PATH, song.tempo or 120,
         [ShowTrack("Audio", [ShowItem(audio_id, 0, audio_ms)]), light],
+        function_id=previous.pop((DEMO_PATH, DEMO_NAME), None),
     )
     add_vc_page(ws, VC_TITLE, [VcButton(n, sid) for n, sid in zip(scene_names, scene_ids)])
     backup = ws.save(project, backup=True)
@@ -166,8 +174,8 @@ async def build_demo(project_path: str, audio_path: str) -> str:
         f"{len(song.sections)} partie(s), Show « {DEMO_NAME} » de {show_end / 1000:.1f} s "
         f"(lance « {DEMO_PATH}/{DEMO_NAME} »), page de console « {VC_TITLE} ».\n"
         f"Sauvegarde de l'ancien projet : {backup if backup else 'aucune'}.\n"
-        "Rappel : enregistre le projet dans QLC+ avant de lancer cette génération, "
-        "sinon tes modifications non enregistrées seront perdues au rechargement."
+        "Si tu avais des modifications non enregistrées dans QLC+, elles seront perdues au prochain "
+        "chargement : enregistre-les avant de lancer load_in_qlc."
     )
 
 
@@ -178,7 +186,12 @@ async def load_in_qlc(project_path: str) -> str:
     bridge = QlcBridge.from_env()
     await bridge.load_project(xml)
     count = len(await bridge.list_functions())
-    return f"Projet chargé dans QLC+ ({count} fonctions)."
+    plural = "fonction" if count == 1 else "fonctions"
+    return (
+        f"Projet chargé dans QLC+ ({count} {plural}).\n"
+        "QLC+ garde le nom du fichier ouvert au lancement : n'enregistre pas avec ⌘S sauf si c'est "
+        "ce même projet ; sinon relance QLC+ avec -o <projet> -w."
+    )
 
 
 @_tool
@@ -206,7 +219,7 @@ def _resolve(functions: list[FunctionInfo], query: str) -> FunctionInfo | str:
             return matches[0]
         if len(matches) > 1:
             ids = ", ".join(str(f.id) for f in matches)
-            return f"Plusieurs fonctions s'appellent « {cand} » (identifiants {ids}) : précise l'identifiant."
+            return f"Plusieurs fonctions s'appellent « {cand} » (identifiants {ids}) : passe son numéro (ex. play(\"{matches[0].id}\"))."
     if query.isdigit():
         matches = [f for f in functions if f.id == int(query)]
         if matches:

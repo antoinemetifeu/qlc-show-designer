@@ -37,10 +37,22 @@ def _check(name: str, path: str) -> None:
         raise ValueError(f"le chemin d'une fonction générée doit commencer par 'IA/' : {path!r}")
 
 
-def _new_function(ws: Workspace, ftype: str, name: str, path: str) -> ET.Element:
-    """Build a Function element (not yet inserted: callers insert once fully built)."""
+def _new_function(
+    ws: Workspace, ftype: str, name: str, path: str, function_id: int | None = None
+) -> ET.Element:
+    """Build a Function element (not yet inserted: callers insert once fully built).
+
+    `function_id` lets a rebuild keep the ID a generated function had before; it must not
+    collide with a function that is still in the project (i.e. a non-generated one).
+    """
     _check(name, path)
-    return ET.Element(q("Function"), {"ID": str(ws.next_function_id()), "Type": ftype, "Name": name, "Path": path})
+    if function_id is None:
+        fid = ws.next_function_id()
+    else:
+        fid = int(function_id)
+        if fid < 0 or any(i == fid for i, _, _ in ws.functions()):
+            raise ValueError(f"identifiant de fonction déjà utilisé ou invalide : {function_id}")
+    return ET.Element(q("Function"), {"ID": str(fid), "Type": ftype, "Name": name, "Path": path})
 
 
 def _sub(parent: ET.Element, tag: str, attrs: dict[str, str] | None = None, text: str | None = None) -> ET.Element:
@@ -50,8 +62,10 @@ def _sub(parent: ET.Element, tag: str, attrs: dict[str, str] | None = None, text
     return el
 
 
-def add_scene(ws: Workspace, name: str, path: str, values: dict[tuple[int, int], int]) -> int:
-    func = _new_function(ws, "Scene", name, path)
+def add_scene(
+    ws: Workspace, name: str, path: str, values: dict[tuple[int, int], int], *, function_id: int | None = None
+) -> int:
+    func = _new_function(ws, "Scene", name, path, function_id)
     _sub(func, "Speed", {"FadeIn": "0", "FadeOut": "0", "Duration": "0"})
     by_fixture: dict[int, dict[int, int]] = {}
     for (fid, ch), val in values.items():
@@ -63,9 +77,11 @@ def add_scene(ws: Workspace, name: str, path: str, values: dict[tuple[int, int],
     return int(func.get("ID"))
 
 
-def add_audio(ws: Workspace, name: str, path: str, audio_file: Path) -> int:
+def add_audio(
+    ws: Workspace, name: str, path: str, audio_file: Path, *, function_id: int | None = None
+) -> int:
     audio_file = Path(audio_file).resolve()
-    func = _new_function(ws, "Audio", name, path)
+    func = _new_function(ws, "Audio", name, path, function_id)
     info = sf.info(str(audio_file))  # may raise: nothing inserted yet
     duration = round(info.frames / info.samplerate * 1000)
     _sub(func, "Speed", {"FadeIn": "0", "FadeOut": "0", "Duration": str(duration)})
@@ -79,8 +95,10 @@ def add_audio(ws: Workspace, name: str, path: str, audio_file: Path) -> int:
 _COLORS = ["#608053", "#646464", "#5b7ea8", "#a8785b", "#8a5ba8", "#a85b6e"]
 
 
-def add_show(ws: Workspace, name: str, path: str, bpm: float, tracks: list[ShowTrack]) -> int:
-    func = _new_function(ws, "Show", name, path)
+def add_show(
+    ws: Workspace, name: str, path: str, bpm: float, tracks: list[ShowTrack], *, function_id: int | None = None
+) -> int:
+    func = _new_function(ws, "Show", name, path, function_id)
     for track in tracks:
         if "|" in track.name:
             raise ValueError(f"'|' interdit dans le nom : {track.name!r}")
@@ -106,6 +124,21 @@ def _next_widget_id(vc: ET.Element) -> int:
     return max(ids) + 1 if ids else 0
 
 
+_PAGE_PROPS = {q(t) for t in (
+    "Appearance", "WindowState", "AllowResize", "ShowHeader", "ShowEnableButton", "Collapsed", "Disabled"
+)}
+
+
+def remove_vc_page(ws: Workspace, title: str) -> None:
+    """Remove the generated virtual-console page(s) captioned `title`."""
+    vc = ws.root.find(q("VirtualConsole"))
+    if vc is None:
+        return
+    for frame in vc.findall(q("Frame")):
+        if frame.get("Caption") == title:
+            vc.remove(frame)
+
+
 def add_vc_page(ws: Workspace, title: str, buttons: list[VcButton]) -> None:
     for b in buttons:
         if "|" in b.label:
@@ -120,7 +153,12 @@ def add_vc_page(ws: Workspace, title: str, buttons: list[VcButton]) -> None:
     page = ET.SubElement(vc, q("Frame"), {"Caption": title})
     if template is not None:
         for child in template:
-            if child.tag != q("Button"):
+            # page properties only: never widgets (they carry an ID or a WindowState child)
+            if (
+                child.tag in _PAGE_PROPS
+                and child.get("ID") is None
+                and child.find(q("WindowState")) is None
+            ):
                 page.append(ET.fromstring(ET.tostring(child)))
     else:
         app = _sub(page, "Appearance")

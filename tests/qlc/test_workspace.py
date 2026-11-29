@@ -151,3 +151,41 @@ def test_widget_ids_unique_across_widget_types(reference):
     add_vc_page(ws, "P", [VcButton("b", 0)])
     ids = [b.get("ID") for b in ws.root.iter(q("Button"))]
     assert "7" not in ids and ids == ["0", "8"]
+
+
+def test_add_vc_page_does_not_copy_user_widgets(reference):
+    ws = Workspace.load(reference)
+    vc = ws.root.find(q("VirtualConsole"))
+    page1 = vc.find(q("Frame"))
+    slider = ET.SubElement(page1, q("Slider"), {"Caption": "S", "ID": "7"})
+    ET.SubElement(slider, q("WindowState"), {"Visible": "True", "X": "0", "Y": "0", "Width": "5", "Height": "5"})
+    sub = ET.SubElement(page1, q("Frame"), {"Caption": "Sub", "ID": "9"})
+    ET.SubElement(sub, q("WindowState"), {"Visible": "True", "X": "0", "Y": "0", "Width": "5", "Height": "5"})
+    add_vc_page(ws, "IA – Démo", [VcButton("A", 0), VcButton("B", 0)])
+    page = next(f for f in vc.findall(q("Frame")) if f.get("Caption") == "IA – Démo")
+    widgets = [c for c in page if c.get("ID") is not None]
+    assert [c.tag for c in widgets] == [q("Button")] * 2
+    assert all(int(c.get("ID")) > 9 for c in widgets)
+    assert page.find(q("Slider")) is None and page.find(q("Frame")) is None
+    ids = [c.get("ID") for c in vc.iter() if c.find(q("WindowState")) is not None and c.get("ID")]
+    assert len(ids) == len(set(ids))
+
+
+def test_function_id_reuse_and_collision(reference):
+    ws = Workspace.load(reference)
+    used = ws.functions()[0][0]
+    with pytest.raises(ValueError):
+        add_scene(ws, "X", "IA/Démo", {(0, 0): 1}, function_id=used)
+    new_id = ws.next_function_id() + 5
+    assert add_scene(ws, "X", "IA/Démo", {(0, 0): 1}, function_id=new_id) == new_id
+
+
+def test_remove_generated_spares_user_page_buttons(reference):
+    ws = Workspace.load(reference)
+    sid = add_scene(ws, "Rouge", "IA/Démo", {(0, 0): 255})
+    user = ws.root.find(q("VirtualConsole")).find(q("Frame"))
+    btn = ET.SubElement(user, q("Button"), {"Caption": "Perso", "ID": "50"})
+    ET.SubElement(btn, q("Function"), {"ID": str(sid)})
+    add_vc_page(ws, "IA – Démo", [VcButton("Rouge", sid)])
+    ws.remove_generated()
+    assert sorted(b.get("Caption") for b in ws.root.iter(q("Button"))) == ["Perso", "Ref Button"]

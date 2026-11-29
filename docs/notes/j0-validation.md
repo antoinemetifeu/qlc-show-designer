@@ -37,3 +37,13 @@ Réalisée le 2026-11-29 avec QLC+ 5.3.1 (`/Applications/QLC+.app`, exécutable 
 - **Kit et éléments non générés intacts** après génération, chargement et réenregistrement (15 projecteurs, 5 groupes, monitor 3D).
 - **Page de console « IA – Démo »** : visible dans QLC+ à côté des pages 1 à 4, 5 boutons ; un clic sur « Contres – bleu » lance bien la scène correspondante (`getFunctionStatus` → `Running`).
 - **Audio** : `<Source>fishin.ogg</Source>` relatif au projet, relu sans erreur par QLC+.
+
+## À reprendre au plan 2
+
+- **IDs stables (priorité 1)** : `build_demo` repose sur « tout supprimer sous `IA/` puis max+1 ». Si le kit change entre deux générations, un nouvel ID peut prendre celui qu'attend encore l'audio ou le Show → erreur, rien n'est enregistré. Le manifeste J1 doit faire un upsert par ID stable (et réserver les anciens IDs).
+- **Pages générées** : `remove_generated` considère aussi une page de console nommée exactement « IA » comme générée ; le manifeste doit suivre les pages par ID.
+- **Avant le compilateur** : les canaux `Intensity` de couleur inconnue (cyan, magenta…) sont classés `dimmer` ; un dimmer à 255 sur un canal cyan éteint le projecteur.
+- **Avant de changer `SongAnalysis`** : ajouter une version à la clé du cache d'analyse ; ne jamais prendre le chemin audio dans `SongAnalysis.path` (il peut être celui d'une copie).
+- **Un seul lecteur XML** : `rig/model.py` et `qlc/workspace.py` lisent le `.qxw` chacun de leur côté (helpers à mettre dans `_xml.py`, `Workspace` à rendre tolérant à l'absence d'espace de noms).
+- **Audio hors du dossier du projet** : vérifier en direct que QLC+ résout bien un `<Source>` relatif quand le projet chargé n'est pas celui ouvert au lancement ; sinon écrire des chemins absolus.
+- Petits points restants : sauvegardes `.bak.qxw` sans rotation (horodatage à la seconde), erreurs HTTP 4xx/5xx de `/loadProject` annoncées comme « lance QLC+ avec -w », port `LUMIERE_QLC_PORT` invalide, couleurs des éléments du Show par piste plutôt que par type.

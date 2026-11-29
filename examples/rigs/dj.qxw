@@ -1,0 +1,349 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Workspace>
+<Workspace xmlns="http://www.qlcplus.org/Workspace" CurrentWindow="FIXANDFUNC">
+ <Creator>
+  <Name>Q Light Controller Plus</Name>
+  <Version>5.3.1</Version>
+  <Author>lumiere</Author>
+ </Creator>
+ <Engine>
+  <InputOutputMap>
+   <BeatGenerator BeatType="Internal" BPM="120"/>
+   <NetworkServer Type="Web" AutoStart="False"/>
+   <Universe Name="Universe 1" ID="0"/>
+   <Universe Name="Universe 2" ID="1"/>
+   <Universe Name="Universe 3" ID="2"/>
+   <Universe Name="Universe 4" ID="3"/>
+  </InputOutputMap>
+  <Fixture>
+   <Manufacturer>Stairville</Manufacturer>
+   <Model>Beam Moving Head B5R</Model>
+   <Mode>16-channel</Mode>
+   <ID>0</ID>
+   <Name>Lyres beam 1</Name>
+   <Universe>0</Universe>
+   <Address>0</Address>
+   <Channels>16</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Stairville</Manufacturer>
+   <Model>Beam Moving Head B5R</Model>
+   <Mode>16-channel</Mode>
+   <ID>1</ID>
+   <Name>Lyres beam 2</Name>
+   <Universe>0</Universe>
+   <Address>16</Address>
+   <Channels>16</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Stairville</Manufacturer>
+   <Model>Beam Moving Head B5R</Model>
+   <Mode>16-channel</Mode>
+   <ID>2</ID>
+   <Name>Lyres beam 3</Name>
+   <Universe>0</Universe>
+   <Address>32</Address>
+   <Channels>16</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Stairville</Manufacturer>
+   <Model>Beam Moving Head B5R</Model>
+   <Mode>16-channel</Mode>
+   <ID>3</ID>
+   <Name>Lyres beam 4</Name>
+   <Universe>0</Universe>
+   <Address>48</Address>
+   <Channels>16</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Stairville</Manufacturer>
+   <Model>Beam Moving Head B5R</Model>
+   <Mode>16-channel</Mode>
+   <ID>4</ID>
+   <Name>Lyres beam 5</Name>
+   <Universe>0</Universe>
+   <Address>64</Address>
+   <Channels>16</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Stairville</Manufacturer>
+   <Model>Beam Moving Head B5R</Model>
+   <Mode>16-channel</Mode>
+   <ID>5</ID>
+   <Name>Lyres beam 6</Name>
+   <Universe>0</Universe>
+   <Address>80</Address>
+   <Channels>16</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Cameo</Manufacturer>
+   <Model>CLPIXBAR200PRO</Model>
+   <Mode>38-CH</Mode>
+   <ID>6</ID>
+   <Name>Barres pixel 1</Name>
+   <Universe>0</Universe>
+   <Address>96</Address>
+   <Channels>38</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Cameo</Manufacturer>
+   <Model>CLPIXBAR200PRO</Model>
+   <Mode>38-CH</Mode>
+   <ID>7</ID>
+   <Name>Barres pixel 2</Name>
+   <Universe>0</Universe>
+   <Address>134</Address>
+   <Channels>38</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Cameo</Manufacturer>
+   <Model>CLPIXBAR200PRO</Model>
+   <Mode>38-CH</Mode>
+   <ID>8</ID>
+   <Name>Barres pixel 3</Name>
+   <Universe>0</Universe>
+   <Address>172</Address>
+   <Channels>38</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Cameo</Manufacturer>
+   <Model>CLPIXBAR200PRO</Model>
+   <Mode>38-CH</Mode>
+   <ID>9</ID>
+   <Name>Barres pixel 4</Name>
+   <Universe>0</Universe>
+   <Address>210</Address>
+   <Channels>38</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Generic</Manufacturer>
+   <Model>Generic RGBW</Model>
+   <Mode>RGBW Dimmer</Mode>
+   <ID>10</ID>
+   <Name>Uplights 1</Name>
+   <Universe>0</Universe>
+   <Address>248</Address>
+   <Channels>5</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Generic</Manufacturer>
+   <Model>Generic RGBW</Model>
+   <Mode>RGBW Dimmer</Mode>
+   <ID>11</ID>
+   <Name>Uplights 2</Name>
+   <Universe>0</Universe>
+   <Address>253</Address>
+   <Channels>5</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Generic</Manufacturer>
+   <Model>Generic RGBW</Model>
+   <Mode>RGBW Dimmer</Mode>
+   <ID>12</ID>
+   <Name>Uplights 3</Name>
+   <Universe>0</Universe>
+   <Address>258</Address>
+   <Channels>5</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Generic</Manufacturer>
+   <Model>Generic RGBW</Model>
+   <Mode>RGBW Dimmer</Mode>
+   <ID>13</ID>
+   <Name>Uplights 4</Name>
+   <Universe>0</Universe>
+   <Address>263</Address>
+   <Channels>5</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Generic</Manufacturer>
+   <Model>Generic RGBW</Model>
+   <Mode>RGBW Dimmer</Mode>
+   <ID>14</ID>
+   <Name>Uplights 5</Name>
+   <Universe>0</Universe>
+   <Address>268</Address>
+   <Channels>5</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Generic</Manufacturer>
+   <Model>Generic RGBW</Model>
+   <Mode>RGBW Dimmer</Mode>
+   <ID>15</ID>
+   <Name>Uplights 6</Name>
+   <Universe>0</Universe>
+   <Address>273</Address>
+   <Channels>5</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Generic</Manufacturer>
+   <Model>Generic</Model>
+   <Mode>13 Channel</Mode>
+   <ID>16</ID>
+   <Name>Strobes 1</Name>
+   <Universe>0</Universe>
+   <Address>278</Address>
+   <Channels>13</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Generic</Manufacturer>
+   <Model>Generic</Model>
+   <Mode>13 Channel</Mode>
+   <ID>17</ID>
+   <Name>Strobes 2</Name>
+   <Universe>0</Universe>
+   <Address>291</Address>
+   <Channels>13</Channels>
+  </Fixture>
+  <FixtureGroup ID="0">
+   <Name>Lyres beam</Name>
+   <Size X="6" Y="1"/>
+   <Head X="0" Y="0" Fixture="0">0</Head>
+   <Head X="1" Y="0" Fixture="1">0</Head>
+   <Head X="2" Y="0" Fixture="2">0</Head>
+   <Head X="3" Y="0" Fixture="3">0</Head>
+   <Head X="4" Y="0" Fixture="4">0</Head>
+   <Head X="5" Y="0" Fixture="5">0</Head>
+  </FixtureGroup>
+  <FixtureGroup ID="1">
+   <Name>Barres pixel</Name>
+   <Size X="12" Y="4"/>
+   <Head X="0" Y="0" Fixture="6">0</Head>
+   <Head X="1" Y="0" Fixture="6">1</Head>
+   <Head X="2" Y="0" Fixture="6">2</Head>
+   <Head X="3" Y="0" Fixture="6">3</Head>
+   <Head X="4" Y="0" Fixture="6">4</Head>
+   <Head X="5" Y="0" Fixture="6">5</Head>
+   <Head X="6" Y="0" Fixture="6">6</Head>
+   <Head X="7" Y="0" Fixture="6">7</Head>
+   <Head X="8" Y="0" Fixture="6">8</Head>
+   <Head X="9" Y="0" Fixture="6">9</Head>
+   <Head X="10" Y="0" Fixture="6">10</Head>
+   <Head X="11" Y="0" Fixture="6">11</Head>
+   <Head X="0" Y="1" Fixture="7">0</Head>
+   <Head X="1" Y="1" Fixture="7">1</Head>
+   <Head X="2" Y="1" Fixture="7">2</Head>
+   <Head X="3" Y="1" Fixture="7">3</Head>
+   <Head X="4" Y="1" Fixture="7">4</Head>
+   <Head X="5" Y="1" Fixture="7">5</Head>
+   <Head X="6" Y="1" Fixture="7">6</Head>
+   <Head X="7" Y="1" Fixture="7">7</Head>
+   <Head X="8" Y="1" Fixture="7">8</Head>
+   <Head X="9" Y="1" Fixture="7">9</Head>
+   <Head X="10" Y="1" Fixture="7">10</Head>
+   <Head X="11" Y="1" Fixture="7">11</Head>
+   <Head X="0" Y="2" Fixture="8">0</Head>
+   <Head X="1" Y="2" Fixture="8">1</Head>
+   <Head X="2" Y="2" Fixture="8">2</Head>
+   <Head X="3" Y="2" Fixture="8">3</Head>
+   <Head X="4" Y="2" Fixture="8">4</Head>
+   <Head X="5" Y="2" Fixture="8">5</Head>
+   <Head X="6" Y="2" Fixture="8">6</Head>
+   <Head X="7" Y="2" Fixture="8">7</Head>
+   <Head X="8" Y="2" Fixture="8">8</Head>
+   <Head X="9" Y="2" Fixture="8">9</Head>
+   <Head X="10" Y="2" Fixture="8">10</Head>
+   <Head X="11" Y="2" Fixture="8">11</Head>
+   <Head X="0" Y="3" Fixture="9">0</Head>
+   <Head X="1" Y="3" Fixture="9">1</Head>
+   <Head X="2" Y="3" Fixture="9">2</Head>
+   <Head X="3" Y="3" Fixture="9">3</Head>
+   <Head X="4" Y="3" Fixture="9">4</Head>
+   <Head X="5" Y="3" Fixture="9">5</Head>
+   <Head X="6" Y="3" Fixture="9">6</Head>
+   <Head X="7" Y="3" Fixture="9">7</Head>
+   <Head X="8" Y="3" Fixture="9">8</Head>
+   <Head X="9" Y="3" Fixture="9">9</Head>
+   <Head X="10" Y="3" Fixture="9">10</Head>
+   <Head X="11" Y="3" Fixture="9">11</Head>
+  </FixtureGroup>
+  <FixtureGroup ID="2">
+   <Name>Uplights</Name>
+   <Size X="6" Y="1"/>
+   <Head X="0" Y="0" Fixture="10">0</Head>
+   <Head X="1" Y="0" Fixture="11">0</Head>
+   <Head X="2" Y="0" Fixture="12">0</Head>
+   <Head X="3" Y="0" Fixture="13">0</Head>
+   <Head X="4" Y="0" Fixture="14">0</Head>
+   <Head X="5" Y="0" Fixture="15">0</Head>
+  </FixtureGroup>
+  <FixtureGroup ID="3">
+   <Name>Strobes</Name>
+   <Size X="2" Y="1"/>
+   <Head X="0" Y="0" Fixture="16">0</Head>
+   <Head X="1" Y="0" Fixture="17">0</Head>
+  </FixtureGroup>
+  <Monitor DisplayMode="1" ShowLabels="1">
+   <Font>Arial,12,-1,5,400,0,0,0,0,0,0,0,0,0,0,1</Font>
+   <ChannelStyle>0</ChannelStyle>
+   <ValueStyle>0</ValueStyle>
+   <Grid Width="12" Height="5" Depth="6" Units="0" POV="2"/>
+   <StageItem>0</StageItem>
+   <FxItem ID="0" XPos="1000" YPos="4500" ZPos="1000"/>
+   <FxItem ID="1" XPos="3000" YPos="4500" ZPos="1000"/>
+   <FxItem ID="2" XPos="5000" YPos="4500" ZPos="1000"/>
+   <FxItem ID="3" XPos="7000" YPos="4500" ZPos="1000"/>
+   <FxItem ID="4" XPos="9000" YPos="4500" ZPos="1000"/>
+   <FxItem ID="5" XPos="11000" YPos="4500" ZPos="1000"/>
+   <FxItem ID="6" XPos="2500" YPos="1200" ZPos="600"/>
+   <FxItem ID="7" XPos="4800" YPos="1200" ZPos="600"/>
+   <FxItem ID="8" XPos="7100" YPos="1200" ZPos="600"/>
+   <FxItem ID="9" XPos="9400" YPos="1200" ZPos="600"/>
+   <FxItem ID="10" XPos="1000" YPos="0" ZPos="1500"/>
+   <FxItem ID="11" XPos="3000" YPos="0" ZPos="1500"/>
+   <FxItem ID="12" XPos="5000" YPos="0" ZPos="1500"/>
+   <FxItem ID="13" XPos="7000" YPos="0" ZPos="1500"/>
+   <FxItem ID="14" XPos="9000" YPos="0" ZPos="1500"/>
+   <FxItem ID="15" XPos="11000" YPos="0" ZPos="1500"/>
+   <FxItem ID="16" XPos="4000" YPos="4500" ZPos="800"/>
+   <FxItem ID="17" XPos="8000" YPos="4500" ZPos="800"/>
+   <LightEmitter Res="moving_head.dae" XPos="0" YPos="-0.258688" ZPos="-1.0764e-07"/>
+  </Monitor>
+ </Engine>
+ <VirtualConsole>
+  <Frame Caption="Page 1">
+   <Appearance>
+    <Font>Roboto Condensed,16,-1,5,400,0,0,0,0,0,0,0,0,0,0,1</Font>
+   </Appearance>
+   <WindowState Visible="True" X="0" Y="0" Width="1920" Height="1080"/>
+   <AllowResize>False</AllowResize>
+   <ShowHeader>False</ShowHeader>
+   <ShowEnableButton>True</ShowEnableButton>
+   <Collapsed>False</Collapsed>
+   <Disabled>False</Disabled>
+  </Frame>
+  <Frame Caption="Page 2">
+   <Appearance>
+    <Font>Roboto Condensed,16,-1,5,400,0,0,0,0,0,0,0,0,0,0,1</Font>
+   </Appearance>
+   <WindowState Visible="True" X="0" Y="0" Width="1920" Height="1080"/>
+   <AllowResize>False</AllowResize>
+   <ShowHeader>False</ShowHeader>
+   <ShowEnableButton>True</ShowEnableButton>
+   <Collapsed>False</Collapsed>
+   <Disabled>False</Disabled>
+  </Frame>
+  <Frame Caption="Page 3">
+   <Appearance>
+    <Font>Roboto Condensed,16,-1,5,400,0,0,0,0,0,0,0,0,0,0,1</Font>
+   </Appearance>
+   <WindowState Visible="True" X="0" Y="0" Width="1920" Height="1080"/>
+   <AllowResize>False</AllowResize>
+   <ShowHeader>False</ShowHeader>
+   <ShowEnableButton>True</ShowEnableButton>
+   <Collapsed>False</Collapsed>
+   <Disabled>False</Disabled>
+  </Frame>
+  <Frame Caption="Page 4">
+   <Appearance>
+    <Font>Roboto Condensed,16,-1,5,400,0,0,0,0,0,0,0,0,0,0,1</Font>
+   </Appearance>
+   <WindowState Visible="True" X="0" Y="0" Width="1920" Height="1080"/>
+   <AllowResize>False</AllowResize>
+   <ShowHeader>False</ShowHeader>
+   <ShowEnableButton>True</ShowEnableButton>
+   <Collapsed>False</Collapsed>
+   <Disabled>False</Disabled>
+  </Frame>
+ </VirtualConsole>
+</Workspace>

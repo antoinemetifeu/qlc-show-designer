@@ -1,0 +1,273 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Workspace>
+<Workspace xmlns="http://www.qlcplus.org/Workspace" CurrentWindow="FIXANDFUNC">
+ <Creator>
+  <Name>Q Light Controller Plus</Name>
+  <Version>5.3.1</Version>
+  <Author>lumiere</Author>
+ </Creator>
+ <Engine>
+  <InputOutputMap>
+   <BeatGenerator BeatType="Internal" BPM="120"/>
+   <NetworkServer Type="Web" AutoStart="False"/>
+   <Universe Name="Universe 1" ID="0"/>
+   <Universe Name="Universe 2" ID="1"/>
+   <Universe Name="Universe 3" ID="2"/>
+   <Universe Name="Universe 4" ID="3"/>
+  </InputOutputMap>
+  <Fixture>
+   <Manufacturer>Cameo</Manufacturer>
+   <Model>FLAT PRO 18</Model>
+   <Mode>8 Channel</Mode>
+   <ID>0</ID>
+   <Name>Face 1</Name>
+   <Universe>0</Universe>
+   <Address>0</Address>
+   <Channels>8</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Cameo</Manufacturer>
+   <Model>FLAT PRO 18</Model>
+   <Mode>8 Channel</Mode>
+   <ID>1</ID>
+   <Name>Face 2</Name>
+   <Universe>0</Universe>
+   <Address>8</Address>
+   <Channels>8</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Chauvet</Manufacturer>
+   <Model>COLORdash Par-Quad 18</Model>
+   <Mode>6 Channel</Mode>
+   <ID>2</ID>
+   <Name>Contres 1</Name>
+   <Universe>0</Universe>
+   <Address>16</Address>
+   <Channels>6</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Chauvet</Manufacturer>
+   <Model>COLORdash Par-Quad 18</Model>
+   <Mode>6 Channel</Mode>
+   <ID>3</ID>
+   <Name>Contres 2</Name>
+   <Universe>0</Universe>
+   <Address>22</Address>
+   <Channels>6</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Chauvet</Manufacturer>
+   <Model>COLORdash Par-Quad 18</Model>
+   <Mode>6 Channel</Mode>
+   <ID>4</ID>
+   <Name>Contres 3</Name>
+   <Universe>0</Universe>
+   <Address>28</Address>
+   <Channels>6</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Chauvet</Manufacturer>
+   <Model>COLORdash Par-Quad 18</Model>
+   <Mode>6 Channel</Mode>
+   <ID>5</ID>
+   <Name>Contres 4</Name>
+   <Universe>0</Universe>
+   <Address>34</Address>
+   <Channels>6</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Chauvet</Manufacturer>
+   <Model>COLORdash Par-Quad 18</Model>
+   <Mode>6 Channel</Mode>
+   <ID>6</ID>
+   <Name>Contres 5</Name>
+   <Universe>0</Universe>
+   <Address>40</Address>
+   <Channels>6</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Chauvet</Manufacturer>
+   <Model>COLORdash Par-Quad 18</Model>
+   <Mode>6 Channel</Mode>
+   <ID>7</ID>
+   <Name>Contres 6</Name>
+   <Universe>0</Universe>
+   <Address>46</Address>
+   <Channels>6</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Cameo</Manufacturer>
+   <Model>Auro Spot 200</Model>
+   <Mode>13 Channel</Mode>
+   <ID>8</ID>
+   <Name>Lyres 1</Name>
+   <Universe>0</Universe>
+   <Address>52</Address>
+   <Channels>13</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Cameo</Manufacturer>
+   <Model>Auro Spot 200</Model>
+   <Mode>13 Channel</Mode>
+   <ID>9</ID>
+   <Name>Lyres 2</Name>
+   <Universe>0</Universe>
+   <Address>65</Address>
+   <Channels>13</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Cameo</Manufacturer>
+   <Model>Auro Spot 200</Model>
+   <Mode>13 Channel</Mode>
+   <ID>10</ID>
+   <Name>Lyres 3</Name>
+   <Universe>0</Universe>
+   <Address>78</Address>
+   <Channels>13</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Cameo</Manufacturer>
+   <Model>Auro Spot 200</Model>
+   <Mode>13 Channel</Mode>
+   <ID>11</ID>
+   <Name>Lyres 4</Name>
+   <Universe>0</Universe>
+   <Address>91</Address>
+   <Channels>13</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Stairville</Manufacturer>
+   <Model>LED Blinder 2 COB 2x65W</Model>
+   <Mode>3 Channel</Mode>
+   <ID>12</ID>
+   <Name>Blinders 1</Name>
+   <Universe>0</Universe>
+   <Address>104</Address>
+   <Channels>3</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Stairville</Manufacturer>
+   <Model>LED Blinder 2 COB 2x65W</Model>
+   <Mode>3 Channel</Mode>
+   <ID>13</ID>
+   <Name>Blinders 2</Name>
+   <Universe>0</Universe>
+   <Address>107</Address>
+   <Channels>3</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Eurolite</Manufacturer>
+   <Model>DMX Superstrobe 2700</Model>
+   <Mode>Normal</Mode>
+   <ID>14</ID>
+   <Name>Strobe 1</Name>
+   <Universe>0</Universe>
+   <Address>110</Address>
+   <Channels>2</Channels>
+  </Fixture>
+  <FixtureGroup ID="0">
+   <Name>Face</Name>
+   <Size X="2" Y="1"/>
+   <Head X="0" Y="0" Fixture="0">0</Head>
+   <Head X="1" Y="0" Fixture="1">0</Head>
+  </FixtureGroup>
+  <FixtureGroup ID="1">
+   <Name>Contres</Name>
+   <Size X="6" Y="1"/>
+   <Head X="0" Y="0" Fixture="2">0</Head>
+   <Head X="1" Y="0" Fixture="3">0</Head>
+   <Head X="2" Y="0" Fixture="4">0</Head>
+   <Head X="3" Y="0" Fixture="5">0</Head>
+   <Head X="4" Y="0" Fixture="6">0</Head>
+   <Head X="5" Y="0" Fixture="7">0</Head>
+  </FixtureGroup>
+  <FixtureGroup ID="2">
+   <Name>Lyres</Name>
+   <Size X="4" Y="1"/>
+   <Head X="0" Y="0" Fixture="8">0</Head>
+   <Head X="1" Y="0" Fixture="9">0</Head>
+   <Head X="2" Y="0" Fixture="10">0</Head>
+   <Head X="3" Y="0" Fixture="11">0</Head>
+  </FixtureGroup>
+  <FixtureGroup ID="3">
+   <Name>Blinders</Name>
+   <Size X="2" Y="1"/>
+   <Head X="0" Y="0" Fixture="12">0</Head>
+   <Head X="1" Y="0" Fixture="13">0</Head>
+  </FixtureGroup>
+  <FixtureGroup ID="4">
+   <Name>Strobe</Name>
+   <Size X="1" Y="1"/>
+   <Head X="0" Y="0" Fixture="14">0</Head>
+  </FixtureGroup>
+  <Monitor DisplayMode="1" ShowLabels="1">
+   <Font>Arial,12,-1,5,400,0,0,0,0,0,0,0,0,0,0,1</Font>
+   <ChannelStyle>0</ChannelStyle>
+   <ValueStyle>0</ValueStyle>
+   <Grid Width="10" Height="6" Depth="8" Units="0" POV="2"/>
+   <StageItem>0</StageItem>
+   <FxItem ID="0" XPos="3500" YPos="5000" ZPos="7500"/>
+   <FxItem ID="1" XPos="6500" YPos="5000" ZPos="7500"/>
+   <FxItem ID="2" XPos="1000" YPos="5000" ZPos="1000"/>
+   <FxItem ID="3" XPos="2600" YPos="5000" ZPos="1000"/>
+   <FxItem ID="4" XPos="4200" YPos="5000" ZPos="1000"/>
+   <FxItem ID="5" XPos="5800" YPos="5000" ZPos="1000"/>
+   <FxItem ID="6" XPos="7400" YPos="5000" ZPos="1000"/>
+   <FxItem ID="7" XPos="9000" YPos="5000" ZPos="1000"/>
+   <FxItem ID="8" XPos="2000" YPos="5000" ZPos="1600"/>
+   <FxItem ID="9" XPos="4000" YPos="5000" ZPos="1600"/>
+   <FxItem ID="10" XPos="6000" YPos="5000" ZPos="1600"/>
+   <FxItem ID="11" XPos="8000" YPos="5000" ZPos="1600"/>
+   <FxItem ID="12" XPos="2500" YPos="4500" ZPos="800"/>
+   <FxItem ID="13" XPos="7500" YPos="4500" ZPos="800"/>
+   <FxItem ID="14" XPos="5000" YPos="5500" ZPos="1000"/>
+   <LightEmitter Res="moving_head.dae" XPos="0" YPos="-0.258688" ZPos="-1.0764e-07"/>
+  </Monitor>
+ </Engine>
+ <VirtualConsole>
+  <Frame Caption="Page 1">
+   <Appearance>
+    <Font>Roboto Condensed,16,-1,5,400,0,0,0,0,0,0,0,0,0,0,1</Font>
+   </Appearance>
+   <WindowState Visible="True" X="0" Y="0" Width="1920" Height="1080"/>
+   <AllowResize>False</AllowResize>
+   <ShowHeader>False</ShowHeader>
+   <ShowEnableButton>True</ShowEnableButton>
+   <Collapsed>False</Collapsed>
+   <Disabled>False</Disabled>
+  </Frame>
+  <Frame Caption="Page 2">
+   <Appearance>
+    <Font>Roboto Condensed,16,-1,5,400,0,0,0,0,0,0,0,0,0,0,1</Font>
+   </Appearance>
+   <WindowState Visible="True" X="0" Y="0" Width="1920" Height="1080"/>
+   <AllowResize>False</AllowResize>
+   <ShowHeader>False</ShowHeader>
+   <ShowEnableButton>True</ShowEnableButton>
+   <Collapsed>False</Collapsed>
+   <Disabled>False</Disabled>
+  </Frame>
+  <Frame Caption="Page 3">
+   <Appearance>
+    <Font>Roboto Condensed,16,-1,5,400,0,0,0,0,0,0,0,0,0,0,1</Font>
+   </Appearance>
+   <WindowState Visible="True" X="0" Y="0" Width="1920" Height="1080"/>
+   <AllowResize>False</AllowResize>
+   <ShowHeader>False</ShowHeader>
+   <ShowEnableButton>True</ShowEnableButton>
+   <Collapsed>False</Collapsed>
+   <Disabled>False</Disabled>
+  </Frame>
+  <Frame Caption="Page 4">
+   <Appearance>
+    <Font>Roboto Condensed,16,-1,5,400,0,0,0,0,0,0,0,0,0,0,1</Font>
+   </Appearance>
+   <WindowState Visible="True" X="0" Y="0" Width="1920" Height="1080"/>
+   <AllowResize>False</AllowResize>
+   <ShowHeader>False</ShowHeader>
+   <ShowEnableButton>True</ShowEnableButton>
+   <Collapsed>False</Collapsed>
+   <Disabled>False</Disabled>
+  </Frame>
+ </VirtualConsole>
+</Workspace>

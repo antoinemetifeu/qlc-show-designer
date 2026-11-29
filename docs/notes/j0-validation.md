@@ -17,3 +17,7 @@
 ## Projet de référence QLC+ 5
 
 `tests/data/reference_v5.qxw` a été capturé avec QLC+ 5.3.1 le 2026-11-29 : on a chargé un projet v4 écrit à la main (`-o file -w`) puis on l'a réenregistré depuis QLC+ (⌘S), donc le fichier est la sortie du writer de QLC+ lui-même. `tests/data/ref_audio.wav` (5 s) est l'audio vers lequel il pointe.
+
+## Validation de bout en bout
+
+À compléter (validation réelle avec QLC+ 5, Task 6 étapes 5-6).

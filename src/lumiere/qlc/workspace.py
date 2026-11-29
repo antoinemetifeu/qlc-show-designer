@@ -1,0 +1,120 @@
+"""Load, edit and save a QLC+ 5 workspace (.qxw) without disturbing what we don't touch."""
+
+from __future__ import annotations
+
+import os
+import xml.etree.ElementTree as ET
+from datetime import datetime
+from pathlib import Path
+
+NS = "http://www.qlcplus.org/Workspace"
+ET.register_namespace("", NS)
+
+
+def q(tag: str) -> str:
+    return f"{{{NS}}}{tag}"
+
+
+class Workspace:
+    def __init__(self, tree: ET.ElementTree, path: Path | None = None) -> None:
+        self.tree = tree
+        self.path = path
+        # generated Audio functions: element -> absolute audio file (Source is made
+        # relative to the project folder at save time)
+        self.audio_sources: dict[ET.Element, Path] = {}
+
+    @classmethod
+    def load(cls, path: Path) -> Workspace:
+        return cls(ET.parse(path), Path(path))
+
+    @property
+    def root(self) -> ET.Element:
+        return self.tree.getroot()
+
+    @property
+    def engine(self) -> ET.Element:
+        engine = self.root.find(q("Engine"))
+        if engine is None:
+            raise ValueError("Workspace sans <Engine>")
+        return engine
+
+    def _function_elements(self) -> list[ET.Element]:
+        return self.engine.findall(q("Function"))
+
+    def next_function_id(self) -> int:
+        ids = [int(f.get("ID", "-1")) for f in self._function_elements()]
+        return max(ids) + 1 if ids else 0
+
+    def functions(self) -> list[tuple[int, str, str]]:
+        out = []
+        for f in self._function_elements():
+            name, path = f.get("Name", ""), f.get("Path", "")
+            out.append((int(f.get("ID", "-1")), f.get("Type", ""), f"{path}/{name}" if path else name))
+        return out
+
+    def insert_function(self, func: ET.Element) -> None:
+        """Insert after the last existing Function (or before Monitor / at the end)."""
+        engine = self.engine
+        last = -1
+        for i, child in enumerate(engine):
+            if child.tag == q("Function"):
+                last = i
+        if last >= 0:
+            engine.insert(last + 1, func)
+            return
+        for i, child in enumerate(engine):
+            if child.tag == q("Monitor"):
+                engine.insert(i, func)
+                return
+        engine.append(func)
+
+    def remove_generated(self, prefix: str = "IA/") -> int:
+        engine = self.engine
+        removed: set[str] = set()
+        for f in self._function_elements():
+            if f.get("Path", "").startswith(prefix):
+                removed.add(f.get("ID", ""))
+                engine.remove(f)
+                self.audio_sources.pop(f, None)
+        vc = self.root.find(q("VirtualConsole"))
+        if vc is not None and removed:
+            for parent in vc.iter():
+                for child in list(parent):
+                    if child.tag != q("Button"):
+                        continue
+                    fn = child.find(q("Function"))
+                    if fn is not None and fn.get("ID") in removed:
+                        parent.remove(child)
+        return len(removed)
+
+    def to_bytes(self) -> bytes:
+        self._relativize_audio()
+        ET.indent(self.tree, space=" ")
+        body = ET.tostring(self.root, encoding="unicode")
+        return ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE Workspace>\n' + body).encode("utf-8")
+
+    def _relativize_audio(self, base: Path | None = None) -> None:
+        base = base or (self.path.parent if self.path else None)
+        for func, audio in self.audio_sources.items():
+            source = func.find(q("Source"))
+            if source is None:
+                continue
+            if base is None:
+                source.text = str(audio)
+                continue
+            try:
+                source.text = os.path.relpath(audio, base)
+            except ValueError:  # different drive
+                source.text = str(audio)
+
+    def save(self, path: Path, backup: bool = True) -> Path | None:
+        path = Path(path)
+        bak: Path | None = None
+        if backup and path.exists():
+            stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+            bak = path.with_name(f"{path.stem}.{stamp}.bak.qxw")
+            bak.write_bytes(path.read_bytes())
+        self._relativize_audio(path.resolve().parent)
+        path.write_bytes(self.to_bytes())
+        self.path = path
+        return bak

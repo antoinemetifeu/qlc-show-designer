@@ -1,0 +1,117 @@
+import shutil
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
+from lumiere.qlc.functions import ShowItem, ShowTrack, VcButton, add_audio, add_scene, add_show, add_vc_page
+from lumiere.qlc.workspace import Workspace, q
+
+
+@pytest.fixture
+def reference(data) -> Path:
+    return data / "reference_v5.qxw"
+
+
+@pytest.fixture
+def short_wav(data) -> Path:
+    return data / "ref_audio.wav"
+
+
+def fixtures_xml(path: Path) -> list[str]:
+    root = ET.parse(path).getroot()
+    return [ET.tostring(f, encoding="unicode") for f in root.iter(q("Fixture"))]
+
+
+def shape(el: ET.Element):
+    attrs = frozenset(el.attrib) - {"Path"}
+    return (el.tag, attrs, [shape(c) for c in el])
+
+
+def element_shape(ws: Workspace, fid: int):
+    for f in ws.engine.findall(q("Function")):
+        if int(f.get("ID")) == fid:
+            return shape(f)
+
+
+def element_shape_of_reference(reference: Path, name: str):
+    for f in Workspace.load(reference).engine.findall(q("Function")):
+        if f.get("Name") == name:
+            return shape(f)
+
+
+def test_roundtrip_preserves_rig(reference, tmp_path):
+    ws = Workspace.load(reference)
+    out = tmp_path / "out.qxw"
+    ws.save(out, backup=False)
+    assert fixtures_xml(out) == fixtures_xml(reference)
+    text = out.read_text(encoding="utf-8")
+    assert text.startswith('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE Workspace>\n<Workspace xmlns="http://www.qlcplus.org/Workspace"')
+    assert "ns0:" not in text
+
+
+def test_generated_structure_matches_reference(reference, tmp_path, short_wav):
+    ws = Workspace.load(reference)
+    sid = add_scene(ws, "Rouge", "IA/Démo", {(0, 0): 255, (0, 3): 255})
+    aid = add_audio(ws, "Piste", "IA/Démo", short_wav)
+    show = add_show(ws, "Démo", "IA/Démo", 120.0, [
+        ShowTrack("Audio", [ShowItem(aid, 0, 4000)]),
+        ShowTrack("Contres", [ShowItem(sid, 1000, 2000)])])
+    add_vc_page(ws, "IA – Démo", [VcButton("Rouge", sid)])
+    assert element_shape(ws, show) == element_shape_of_reference(reference, "Ref Show")
+    assert element_shape(ws, sid) == element_shape_of_reference(reference, "Ref Scene")
+    assert element_shape(ws, aid) == element_shape_of_reference(reference, "Ref Audio")
+    assert {t for _, t, p in ws.functions() if p.startswith("IA/")} == {"Scene", "Audio", "Show"}
+    assert (sid, aid, show) == (3, 4, 5)
+    out = tmp_path / "out.qxw"
+    ws.save(out, backup=False)
+    reloaded = Workspace.load(out)
+    pages = reloaded.root.find(q("VirtualConsole")).findall(q("Frame"))
+    assert [p.get("Caption") for p in pages] == ["Page 1", "IA – Démo"]
+    ids = [e.get("ID") for e in reloaded.root.find(q("VirtualConsole")).iter(q("Button"))]
+    assert len(ids) == len(set(ids)) == 2
+    assert shape(pages[1]) == shape(pages[0])
+
+
+def test_audio_source_relative_to_project(reference, tmp_path, short_wav):
+    p = tmp_path / "proj" / "a.qxw"
+    p.parent.mkdir()
+    shutil.copy(short_wav, p.parent / "ref_audio.wav")
+    shutil.copy(reference, p)
+    ws = Workspace.load(p)
+    add_audio(ws, "Piste", "IA/x", p.parent / "ref_audio.wav")
+    ws.save(p, backup=False)
+    sources = [s.text for s in Workspace.load(p).root.iter(q("Source"))]
+    assert sources == ["ref_audio.wav", "ref_audio.wav"]
+
+
+def test_remove_generated_keeps_user_functions(reference):
+    ws = Workspace.load(reference)
+    sid = add_scene(ws, "Rouge", "IA/Démo", {(0, 0): 255})
+    add_vc_page(ws, "IA", [VcButton("Rouge", sid)])
+    assert ws.remove_generated() == 1
+    assert any(n.endswith("Ref Scene") for _, _, n in ws.functions())
+    assert [b.get("Caption") for b in ws.root.iter(q("Button"))] == ["Ref Button"]
+
+
+def test_backup_created(reference, tmp_path):
+    p = tmp_path / "Mon projet.qxw"
+    shutil.copy(reference, p)
+    bak = Workspace.load(p).save(p)
+    assert bak.exists() and bak.name.startswith("Mon projet.") and bak.name.endswith(".bak.qxw")
+
+
+def test_no_backup_for_new_file(reference, tmp_path):
+    assert Workspace.load(reference).save(tmp_path / "new.qxw") is None
+
+
+def test_pipe_in_name_rejected(reference):
+    with pytest.raises(ValueError):
+        add_scene(Workspace.load(reference), "A|B", "IA/x", {})
+
+
+def test_scene_values_sorted_per_fixture(reference):
+    ws = Workspace.load(reference)
+    sid = add_scene(ws, "S", "IA/x", {(1, 2): 5, (0, 3): 255, (0, 0): 10})
+    f = [f for f in ws.engine.findall(q("Function")) if f.get("ID") == str(sid)][0]
+    assert [(v.get("ID"), v.text) for v in f.findall(q("FixtureVal"))] == [("0", "0,10,3,255"), ("1", "2,5")]

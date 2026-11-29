@@ -127,12 +127,18 @@ def analyze_song(
     # results (requested or fallback) live under "-librosa" so that a later
     # All-In-One success is never masked by a stale fallback.
     read_key = sha if use_allin1 else f"{sha}-librosa"
-    cached = cache.read_cache(cache_dir, read_key)
-    if cached is not None:
+    read_keys = [read_key]
+    if use_allin1 and not structure.allin1_available():
+        # Base install: the fallback is the only possible result, so its cache is valid.
+        read_keys.append(f"{sha}-librosa")
+    for key in read_keys:
+        cached = cache.read_cache(cache_dir, key)
+        if cached is None:
+            continue
         try:
             return SongAnalysis.model_validate_json(cached)
         except ValueError:
-            pass
+            continue
     analysis = _compute(path, use_allin1)
     out_key = sha if analysis.structure_source == "allin1" else f"{sha}-librosa"
     cache.write_cache(cache_dir, out_key, analysis.model_dump_json())

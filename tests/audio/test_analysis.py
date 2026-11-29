@@ -57,6 +57,7 @@ def test_fallback_not_cached_under_allin1_key(click120, tmp_path, monkeypatch):
     from lumiere.audio.structure import Section
 
     cache_dir = tmp_path / "cache"
+    monkeypatch.setattr("lumiere.audio.structure.allin1_available", lambda: True)
     monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: None)
     assert analyze_song(click120, cache_dir=cache_dir).structure_source == "librosa"
     assert cache.read_cache(cache_dir, cache.file_sha256(click120)) is None
@@ -68,3 +69,25 @@ def test_fallback_not_cached_under_allin1_key(click120, tmp_path, monkeypatch):
     assert a.structure_source == "allin1"
     assert a.sections[0].start == 0 and a.sections[-1].end == pytest.approx(a.duration)
     assert analyze_song(click120, cache_dir=cache_dir).structure_source == "allin1"
+
+
+def test_default_cache_hit_when_allin1_not_installed(click120, tmp_path, monkeypatch):
+    cache_dir = tmp_path / "cache"
+    monkeypatch.setattr("lumiere.audio.structure.allin1_available", lambda: False)
+    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: None)
+    first = analyze_song(click120, cache_dir=cache_dir)
+    monkeypatch.setattr("librosa.beat.beat_track", lambda *a, **k: pytest.fail("recalcul"))
+    assert analyze_song(click120, cache_dir=cache_dir) == first
+
+
+def test_installed_but_failing_allin1_recomputes(click120, tmp_path, monkeypatch):
+    cache_dir = tmp_path / "cache"
+    monkeypatch.setattr("lumiere.audio.structure.allin1_available", lambda: True)
+    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: None)
+    analyze_song(click120, cache_dir=cache_dir)
+    calls = []
+    monkeypatch.setattr(
+        "lumiere.audio.structure.analyze_structure", lambda p: calls.append(p) or None
+    )
+    analyze_song(click120, cache_dir=cache_dir)
+    assert calls  # All-In-One was tried again, not masked by the cached fallback

@@ -12,6 +12,16 @@ class Section(BaseModel):
     end: float
 
 
+def allin1_available() -> bool:
+    """Cheap probe: is the optional All-In-One package installed? (no heavy import)"""
+    import importlib.util
+
+    try:
+        return importlib.util.find_spec("allin1_infer") is not None
+    except (ImportError, ValueError):
+        return False
+
+
 def analyze_structure(path: Path) -> tuple[list[float], list[Section]] | None:
     """Return (downbeats, sections) from All-In-One, or None if absent/failing."""
     try:

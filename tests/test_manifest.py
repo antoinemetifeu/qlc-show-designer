@@ -23,19 +23,24 @@ def build(ws: Workspace, manifest: Manifest, groups: list[str]) -> None:
     rewrite = prepare_rebuild(ws, manifest)
     alloc = Allocator(ws, manifest)
     scene_ids = []
+    built: set[str] = set()
     for g in groups:
         key = f"song/{g}/scene"
+        if not alloc.is_available(key):
+            continue
         sid = alloc.id_for(key)
-        if ws.function_element(sid) is not None or key in rewrite or key not in manifest.entries:
-            scene_ids.append(sid)
+        scene_ids.append(sid)
         if key in rewrite or key not in manifest.entries:
             add_scene(ws, g, f"AI/song/{g}", {(0, 0): 10}, function_id=sid)
             manifest.record(key, ws.function_element(sid))
+            built.add(key)
     key = "song/chase"
     cid = alloc.id_for(key)
     if key in rewrite or key not in manifest.entries:
         add_chaser(ws, "chase", "AI/song", [ChaserStep(s, 0, 100, 0) for s in scene_ids], function_id=cid)
         manifest.record(key, ws.function_element(cid))
+        built.add(key)
+    manifest.finish_build(built)
 
 
 def ids(manifest: Manifest) -> dict[str, int]:
@@ -292,3 +297,64 @@ def test_load_invalid_json(tmp_path: Path):
     path.write_text("{nope")
     with pytest.raises(ValueError, match="Invalid manifest"):
         Manifest.load(path)
+
+
+def test_user_function_takes_freed_id_without_reattach(ws):
+    m = Manifest()
+    build(ws, m, ["a", "b"])
+    key = "song/a/scene"
+    fid = m.entries[key].function_id
+    ws.remove_function(fid)
+    user_function(ws, fid)
+    build(ws, m, ["a", "b"])
+    assert m.entries[key].detached
+    assert ws.function_element(fid).get("Name") == "Mine"
+    chase = ws.function_element(m.entries["song/chase"].function_id)
+    assert str(fid) not in [s.text for s in chase.findall(q("Step"))]
+    with pytest.raises(ValueError, match="re-attach"):
+        Allocator(ws, m).id_for(key)
+
+
+def test_removed_key_not_available_until_reattached(ws):
+    m = Manifest()
+    build(ws, m, ["a", "b"])
+    key = "song/a/scene"
+    ws.remove_function(m.entries[key].function_id)
+    reconcile(ws, m)
+    assert not Allocator(ws, m).is_available(key)
+    reattach(m, [key])
+    assert Allocator(ws, m).is_available(key)
+
+
+def test_key_namespace_shared(ws):
+    m = Manifest()
+    build(ws, m, ["a"])
+    with pytest.raises(ValueError):
+        m.record_page("song/a/scene", "AI", [1])
+    m.record_page("pg", "AI", [1])
+    with pytest.raises(ValueError):
+        m.record("pg", ws.function_element(m.entries["song/a/scene"].function_id))
+
+
+def test_finish_build_reports_stale_pending(ws):
+    m = Manifest()
+    build(ws, m, ["a", "b"])
+    for e in m.entries.values():
+        e.detached = True
+    reattach(m, "all")
+    build(ws, m, ["a"])  # "b" is no longer built
+    assert m.entries["song/b/scene"].reattach_pending is False
+    m2 = Manifest()
+    build(ws, m2, ["z"])
+    m2.entries["song/z/scene"].detached = True
+    reattach(m2, "all")
+    assert m2.finish_build(set()) == ["song/chase" if False else "song/z/scene"]
+
+
+def test_renamed_generated_function_reported_as_edited(ws):
+    m = Manifest()
+    build(ws, m, ["a", "b"])
+    key = "song/a/scene"
+    ws.function_element(m.entries[key].function_id).set("Name", "Renamed")
+    rec = reconcile(ws, m)
+    assert rec.detached == [key] and rec.removed_by_user == []

@@ -25,12 +25,15 @@ class Entry:
     name: str = ""
 
     def is_ours(self, el: ET.Element) -> bool:
-        """The element still is the generated function we recorded (not a user function that took the id)."""
+        """The element still is a generated function (not a user function that took the id).
+
+        A rename in QLC+ keeps it ours (the fingerprint then reports it as edited).
+        """
         if not el.get("Path", "").startswith(GENERATED_PREFIX):
             return False
         if not self.type:  # entry written without identity: nothing more to compare
             return True
-        return (el.get("Type"), el.get("Path"), el.get("Name")) == (self.type, self.path, self.name)
+        return (el.get("Type"), el.get("Path")) == (self.type, self.path)
 
 
 @dataclass
@@ -109,11 +112,25 @@ class Manifest:
 
     def record(self, key: str, element: ET.Element) -> None:
         """Record a freshly written function (attached, no longer pending)."""
+        if key in self.pages:
+            raise ValueError(f"Key {key!r} is already used by a page")
         self.entries[key] = Entry(int(element.get("ID")), fingerprint(element), False, False,
                                   element.get("Type", ""), element.get("Path", ""), element.get("Name", ""))
 
     def record_page(self, key: str, caption: str, widget_ids: list[int]) -> None:
+        if key in self.entries:
+            raise ValueError(f"Key {key!r} is already used by a function")
         self.pages[key] = Page(caption, sorted(int(i) for i in widget_ids))
+
+    def finish_build(self, built_keys: set[str] | list[str]) -> list[str]:
+        """Clear `reattach_pending` on keys this build did not write; return them (stale)."""
+        built = set(built_keys)
+        stale = []
+        for key, item in [*self.entries.items(), *self.pages.items()]:
+            if item.reattach_pending and key not in built:
+                item.reattach_pending = False
+                stale.append(key)
+        return sorted(stale)
 
     def reserved_ids(self) -> set[int]:
         return {e.function_id for e in self.entries.values()}
@@ -155,11 +172,30 @@ class Allocator:
         self.manifest = manifest
         self._ids: dict[str, int] = {}
 
+    def is_available(self, key: str) -> bool:
+        """Can generated chasers/shows reference this key?
+
+        False for a key the user deleted, or whose id now belongs to a user function: it is not
+        rebuilt (until re-attached) and must not be referenced.
+        """
+        entry = self.manifest.entries.get(key)
+        if entry is None or not entry.detached:
+            return True  # new, or attached (it will be written by this build)
+        el = self.ws.function_element(entry.function_id)
+        return el is not None and entry.is_ours(el)
+
     def id_for(self, key: str) -> int:
         if key in self._ids:
             return self._ids[key]
         entry = self.manifest.entries.get(key)
-        if entry is not None and (entry.detached or self.ws.function_element(entry.function_id) is None):
+        if entry is not None and entry.detached:
+            if not self.is_available(key):
+                raise ValueError(
+                    f"{key!r} was removed or replaced by the user and is not rebuilt; "
+                    "re-attach it to generate it again"
+                )
+            new_id = entry.function_id
+        elif entry is not None and self.ws.function_element(entry.function_id) is None:
             new_id = entry.function_id
         else:
             # new key, or the recorded id is now used by a function that is not ours

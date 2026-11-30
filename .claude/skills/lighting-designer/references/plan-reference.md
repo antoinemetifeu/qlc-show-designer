@@ -144,7 +144,7 @@ show:
   type: concert
   artist: Solo singer-songwriter
   style: acoustic ballad
-  intent: Intimate, warm, nearly static. The voice is the light; colour arrives only in the last chorus.
+  intent: Intimate, warm, nearly static. The voice is the light; colour stays soft and dusky, and only grows in the last chorus.
   dynamics: {mode: restrained, description: never above 65}
 palette:
   candle: "#ffb060"
@@ -200,7 +200,7 @@ Why it works: face and warm colour carry the song, heads stay on the singer and 
 
 ## Example 2: techno set on the DJ rig (build, strobes, no face light)
 
-Rig groups: Lyres beam, Barres pixel, Uplights, Strobes, Face (unused on purpose). Here the analysis labelled `intro` and `build` correctly but lumped the drop and the outro into one long `part_3`, so the last two parts are written as ranges (parts left unused do not matter, but listed parts must not overlap). Song length: 200 s.
+Rig groups: Lyres beam, Barres pixel, Uplights, Strobes, Face (unused on purpose). Here the analysis labelled `intro` and `build` correctly but lumped the drop and the outro into one long `part_3`, so the last two parts are written as ranges (parts left unused do not matter, but listed parts must not overlap). Song length: 200 s, about 124 BPM: `half_beat` chase steps are about 4 per second, `kick` flashes about 2 per second, the strobe is 10 Hz, all within `strobe_max_hz: 12`.
 
 ```yaml
 version: 1

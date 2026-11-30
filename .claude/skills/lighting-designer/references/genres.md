@@ -23,20 +23,22 @@ Ways to find variety inside one style: change which group carries the signature 
 
 Each sheet: feel / palette / face and backlights / heads / strobes / signature ideas / avoid.
 
+Flash safety applies to every sheet: strobes and flashes only if the user accepted them. `flash`, fast `pulse` and fast `chase` are not capped by the tools, so plan them within `strobe_max_hz`: rate = BPM/60 per second on `beat`/`kick`, twice that on `half_beat`. On fast songs (about 150 BPM and up) use `bar`/`downbeat` sync, or `beat` only in short bursts. Never present `flash` as a gentle alternative to a strobe.
+
 ### Rock
 Feel: direct, physical. Palette: saturated primaries and warm amber, white hits; red/blue/amber for classic, one colour per song for identity. Face: warm, on all song, dips for intros. Backlights carry colour, `pulse` on `kick` in verses, `chase` or `color_cycle` in choruses. Heads: lighting the band (singer, drummer, guitarists) in verses; fans and sweeps up to the audience on chorus hits. Strobes: generous on chorus hits, drum fills and the final chorus, with blinders. Ideas: blackout before the last chorus, a solo with a single heads spot on the soloist and cooler backlight. Avoid: constant sweeping and full level from the first song.
 
 ### Metal
-Feel: dark, heavy, aggressive. Palette: red, deep blue, white, sometimes UV/green or cold white. Face: low and cold-ish or minimal; silhouettes are welcome. Backlights hard: `flash` or `pulse` on `kick`, `chase` `out_center` on double-kick passages. Heads: aggressive, wide circles, beams crossing the audience in breakdowns. Strobes: generous, rapid bursts on breakdowns and the final riff (respect the cap). Ideas: complete blackout then a single hit on each breakdown; slow cold wash on clean intros. Avoid: warm pastel colours, long soft fades.
+Feel: dark, heavy, aggressive. Palette: red, deep blue, white, sometimes UV/green or cold white. Face: low and cold-ish or minimal; silhouettes are welcome. Backlights hard: `flash` or `pulse` on `kick` only where the kicks are not double-time (double-kick passages: `bar`/`downbeat` for flashes, `chase` `out_center` at a slow division). Heads: aggressive, wide circles, beams crossing the audience in breakdowns. Strobes: generous, rapid bursts on breakdowns and the final riff (respect the cap). Ideas: complete blackout then a single hit on each breakdown; slow cold wash on clean intros. Avoid: warm pastel colours, long soft fades.
 
 ### Punk
-Feel: fast, raw, fun. Palette: few and loud (red + white, black and yellow, hot pink + cyan). Face: bright white-ish, basic. Backlights: fast `chase` or `flash` on `beat`/`half_beat`; keep it simple, few parts. Heads: static spots and quick lines, cheeky audience sweeps. Strobes: lots, short, on every chorus; blinders on every hit. Ideas: near-black breakdown, then everything. Avoid: elegance (fine fades, slow cycles).
+Feel: fast, raw, fun. Palette: few and loud (red + white, black and yellow, hot pink + cyan). Face: bright white-ish, basic. Backlights: `chase` or `flash` on `beat` (on `bar`/`downbeat` when the song is very fast; `half_beat` only for chases within the cap); keep it simple, few parts. Heads: static spots and quick lines, cheeky audience sweeps. Strobes: lots, short, on every chorus; blinders on every hit. Ideas: near-black breakdown, then everything. Avoid: elegance (fine fades, slow cycles).
 
 ### Pop
 Feel: bright, polished, colourful. Palette: saturated candy colours in pairs (magenta + cyan, orange + blue, pink + violet) with white sparkle. Face: warm, constant, present (artist in focus). Backlights: `color_cycle`, `chase`, `pulse` on `beat`. Heads: tidy choreography: fans, symmetrical sweeps, circles on the chorus; stage first, audience on the hook. Strobes: occasional, white `flash` on the hook/last chorus. Ideas: colour change per section, a verse in one colour and the chorus its complement. Avoid: dirty colours (dark red + green), strobing every chorus.
 
 ### Chanson / singer-songwriter
-Feel: words first, intimate. Palette: warm amber, candle, deep blue night, one soft accent. Face: warm, the main light, never off. Backlights: soft wash, slow `fade`/`pulse` on `onset` or `bar`. Heads: static spots on the singer, the guitar, the pianist; at most a tiny slow sweep once. Strobes: none (`rules.avoid: [strobe]`). Ideas: darken for a quiet verse, a gradual rise of colour on the last chorus, a long fade to dark. Avoid: chases, flash, audience beams. Often suits `restrained`.
+Feel: words first, intimate. Palette: warm amber, candle, deep blue night, one soft accent. Face: warm, the main light, never off. Backlights: soft wash, slow `fade`/`pulse` on `onset` or `bar`. Heads: static spots on the singer, the guitar, the pianist; at most a tiny slow sweep once. Strobes: none (`rules.avoid: [strobe, flash]`). Ideas: darken for a quiet verse, a gradual rise of colour on the last chorus, a long fade to dark. Avoid: chases, flash, audience beams. Often suits `restrained`.
 
 ### Folk / acoustic
 Feel: organic, natural, communal. Palette: earthy ambers, greens, soft blues, warm whites. Face: warm, wide and gentle. Backlights: slow `color_cycle` (8+ beats per colour) or static washes in tune with the mood; light that "breathes" (`pulse` `low` 40, long `decay`). Heads: stage wash, instrument spots. Strobes: none; flash only on exuberant dance numbers. Ideas: tonal changes like daylight to dusk across the set. Avoid: neon, hard sweeps.
@@ -48,7 +50,7 @@ Feel: smoky, sophisticated, improvised. Palette: amber, deep blue, burgundy, vio
 Feel: raw, warm, late-night. Palette: deep blue, amber, red, little white. Face: warm, slightly low. Backlights: slow `pulse` on `bar`, blue/amber contrast. Heads: spots on the guitarist during solos. Strobes: none or one flash on a big turnaround. Ideas: blue verses, red or amber on the solo, the last chorus a bit brighter. Avoid: bright neon, fast cycles.
 
 ### Soul / funk
-Feel: groove, warmth, swagger. Palette: amber, magenta, purple, gold, with warm whites; funk can go brighter (orange, green, magenta). Face: warm and bright. Backlights: `pulse` on `beat`/`kick`, `chase` locked to the groove (syncopated `half_beat`). Heads: swaying `line` sweeps on stage, fans on horn hits. Strobes: rare, white flashes on horn stabs. Ideas: accents (`flash`) on stabs and breaks, build the last vamp. Avoid: cold colours, random chaos.
+Feel: groove, warmth, swagger. Palette: amber, magenta, purple, gold, with warm whites; funk can go brighter (orange, green, magenta). Face: warm and bright. Backlights: `pulse` on `beat`/`kick`, `chase` locked to the groove (syncopated `half_beat` only while the resulting rate stays within the cap). Heads: swaying `line` sweeps on stage, fans on horn hits. Strobes: rare, white flashes on horn stabs. Ideas: accents (`flash`) on stabs and breaks, build the last vamp. Avoid: cold colours, random chaos.
 
 ### Reggae
 Feel: relaxed, sunny, rolling. Palette: green, yellow, red (use sparingly or if the user wants it), warm amber, golden. Face: warm, generous. Backlights: slow `pulse` on `bar` or `beat` (half-time groove), gentle colour steps (`beats_per_color` 8). Heads: slow `line` or `circle` with small amplitude, mostly on stage. Strobes: none. Ideas: sun-like washes, a dub passage with echo-like fades. Avoid: fast chases, aggressive colours.
@@ -64,7 +66,7 @@ Feel: hypnotic, designed. Palette: strong, often limited (blue/white; magenta/cy
 
 - **House**: warm, groovy, 120-128 BPM. Palette: magenta, orange, violet, warm white. Pulses on `kick` (4-on-the-floor), `chase` on `beat`, relaxed sweeps. Strobes on drops only, short.
 - **Techno**: cold, hypnotic, 125-140 BPM. Palette: blue, white, red or UV; very limited. Repetitive mechanical effects (`chase` `left_right`, `flash` on `kick`), long builds, minimal colour changes, heavy strobe on peaks.
-- **Drum & bass**: fast (170+ BPM, feels half-time at 85). Use `bar`/`beat` sync (not `half_beat`), raw contrast, blackouts on the break, flash on the snare/kick pattern, neon accents. Strobes on drops.
+- **Drum & bass**: fast (170+ BPM, feels half-time at 85). Use `bar`/`beat` sync (not `half_beat`), raw contrast, blackouts on the break, `flash` on `bar`/`downbeat` (never on every kick or snare at 170 BPM), neon accents. Strobes on drops.
 - **Trance**: emotional, uplifting, long builds. Palette: blue, violet, cyan, white, pink. Long `color_cycle`s, big sweeps and fans on the lift, blackout + silence before the drop, strobes on peak.
 
 ### Classical / orchestral

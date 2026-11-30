@@ -35,7 +35,7 @@ Colours accepted everywhere (layers, look, accents, `colors` lists): a palette n
 |---|---|---|
 | `strobe_max_hz` | 8 | Cap for every strobe. Must be above 0 and at most 20 (hard safety limit, errors above). Raise only if the user asks, and warn them. |
 | `fallback_bpm` | 100 | Tempo used when a song has no detectable tempo. |
-| `avoid` | `[]` | Effect names never to use, e.g. `[strobe]` for an audience that must not see strobes. Using one anyway is an error. Also applies to accents (`flash`, `blackout`, `color_hit`). `avoid: [strobe]` does not stop `flash`: use `[strobe, flash]` for sensitive audiences. |
+| `avoid` | `[]` | Effect names never to use, e.g. `[strobe, flash]` for an audience that must not see strobes. Using one anyway is an error. Also applies to accents (`flash`, `blackout`, `color_hit`). `avoid: [strobe]` alone does not stop `flash`. |
 
 ## Song
 
@@ -144,7 +144,7 @@ show:
   type: concert
   artist: Solo singer-songwriter
   style: acoustic ballad
-  intent: Intimate, warm, nearly static. The voice is the light; colour stays soft and dusky, and only grows in the last chorus.
+  intent: Intimate, warm, nearly static. The voice is the light; a soft dusky tint appears in the choruses and grows a little in the last one.
   dynamics: {mode: restrained, description: never above 65}
 palette:
   candle: "#ffb060"
@@ -156,7 +156,7 @@ songs:
   - id: harbour-lights
     title: Harbour Lights
     audio: harbour-lights.flac
-    intent: Candle-warm throughout; one slow colour rise at the very end.
+    intent: Candle-warm throughout; the choruses add a dusky tint and slow bar pulses, the last one a little more, then a slow fade out.
     parts:
       intro:
         level: 30
@@ -196,7 +196,7 @@ songs:
           Face: {effect: fade, color: warm_white, params: {beats: 16}}
 ```
 
-Why it works: face and warm colour carry the song, heads stay on the singer and guitarist, the only movement is a tiny sweep on the last chorus, strobes and flashes are banned, the ceiling stays at 65 and the song ends on a slow fade to dark.
+Why it works: face and warm colour carry the song, heads stay on the singer and guitarist, movement is limited to slow `bar` pulses on the backlights in the choruses and one tiny slow sweep in the last chorus, strobes and flashes are banned, the ceiling stays at 65 and the song ends on a slow fade-out of the face light.
 
 ## Example 2: techno set on the DJ rig (build, strobes, no face light)
 

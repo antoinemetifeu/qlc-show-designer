@@ -165,13 +165,12 @@ class Workspace:
             source = func.find(q("Source"))
             if source is None:
                 continue
-            if base is None:
-                source.text = str(audio)
-                continue
-            try:
-                source.text = os.path.relpath(audio, base)
-            except ValueError:  # different drive
-                source.text = str(audio)
+            absolute = Path(os.path.abspath(audio))
+            if base is not None and absolute.is_relative_to(Path(os.path.abspath(base))):
+                # QLC+ itself writes a relative Source only for audio inside the workspace folder.
+                source.text = os.path.relpath(absolute, base)
+            else:
+                source.text = str(absolute)
 
     def save(self, path: Path, backup: bool = True) -> Path | None:
         path = Path(path)
@@ -179,6 +178,10 @@ class Workspace:
         if backup and path.exists():
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
             bak = path.with_name(f"{path.stem}.{stamp}.bak.qxw")
+            n = 2
+            while bak.exists():  # same second: never overwrite a backup
+                bak = path.with_name(f"{path.stem}.{stamp}-{n}.bak.qxw")
+                n += 1
             bak.write_bytes(path.read_bytes())
         path.write_bytes(self.to_bytes(path.resolve().parent))
         self.path = path

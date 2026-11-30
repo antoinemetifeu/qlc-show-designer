@@ -27,9 +27,11 @@ def test_library_ignores_missing_dir(tmp_path):
 
 
 def test_default_dirs_env_override(monkeypatch, tmp_path):
+    import os
+
     from lumiere.rig.library import default_fixture_dirs
 
-    monkeypatch.setenv("LUMIERE_FIXTURE_DIRS", f"{tmp_path}:{tmp_path / 'b'}")
+    monkeypatch.setenv("LUMIERE_FIXTURE_DIRS", f"{tmp_path}{os.pathsep}{tmp_path / 'b'}")
     assert default_fixture_dirs() == [tmp_path, tmp_path / "b"]
 
 
@@ -38,8 +40,7 @@ def test_default_dirs_without_env(monkeypatch):
 
     monkeypatch.delenv("LUMIERE_FIXTURE_DIRS", raising=False)
     dirs = default_fixture_dirs()
-    assert dirs[-1].parts[-2:] == ("QLC+", "Fixtures")
-    assert all(d.name == "Fixtures" for d in dirs)
+    assert any(d.parts[-2:] == ("QLC+", "Fixtures") for d in dirs)
 
 
 def test_library_default_uses_env(monkeypatch, data):
@@ -58,3 +59,18 @@ def test_malformed_qxf_is_not_fatal(data, tmp_path, rig_in_accented_dir):
     rig = build_rig(rig_in_accented_dir, lib)
     assert rig.fixtures[0].capabilities == {"unknown"}
     assert any("definition not found" in w for w in rig.warnings)
+
+
+def test_fixture_dirs_use_os_pathsep_and_platform_defaults(monkeypatch, tmp_path):
+    import os
+
+    from lumiere.rig.library import default_fixture_dirs
+
+    monkeypatch.setenv("LUMIERE_FIXTURE_DIRS", os.pathsep.join([str(tmp_path / "a"), str(tmp_path / "b")]))
+    assert default_fixture_dirs() == [tmp_path / "a", tmp_path / "b"]
+    monkeypatch.delenv("LUMIERE_FIXTURE_DIRS")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    dirs = {str(d) for d in default_fixture_dirs()}
+    assert "/usr/share/qlcplus/fixtures" in dirs
+    assert str(tmp_path / "local" / "QLC+" / "Fixtures") in dirs
+    assert any(d.endswith(".qlcplus/fixtures") for d in dirs)

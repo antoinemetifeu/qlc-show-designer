@@ -76,6 +76,8 @@ class BuildReport:
     """Song id -> `AI/<song>/<title>` of its Show."""
     show_ids: dict[str, int] = field(default_factory=dict)
     removed_by_user: list[str] = field(default_factory=list)
+    overwritten: int = 0
+    """Elements missing from songs whose project looks overwritten (not listed in `removed_by_user`)."""
     stale: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
@@ -88,6 +90,11 @@ class BuildReport:
         lines = [f"Built {self.songs} song(s): {self.created} function(s) created, {self.reused} reused."]
         if self.removed:
             lines.append(f"Removed {self.removed} function(s) no longer in the plan.")
+        if self.overwritten:
+            lines.append(
+                f"The project looks overwritten since the last build ({self.overwritten} elements missing). "
+                'If you did not delete them on purpose, call reattach with ["all"] then build.'
+            )
         for label, items in (
             ("Edited by hand, kept as edited (detached)", self.detached),
             ("Deleted by hand, not recreated", self.removed_by_user),
@@ -323,8 +330,9 @@ def _build_song(song: Song, an: SongAnalysis, audio: Path, plan: Plan, tr: Trans
 
 
 def _rotate_backups(project: Path, keep: int = KEEP_BACKUPS) -> None:
-    pattern = re.compile(rf"^{re.escape(project.stem)}\.\d{{8}}-\d{{6}}\.bak\.qxw$")
-    baks = sorted(p for p in project.parent.iterdir() if pattern.match(p.name))
+    pattern = re.compile(rf"^{re.escape(project.stem)}\.(\d{{8}}-\d{{6}})(?:-(\d+))?\.bak\.qxw$")
+    found = [(m.group(1), int(m.group(2) or 1), p) for p in project.parent.iterdir() if (m := pattern.match(p.name))]
+    baks = [p for *_, p in sorted(found, key=lambda t: t[:2])]
     for old in baks[:-keep]:
         old.unlink()
 
@@ -370,8 +378,19 @@ def compile_project(
         manifest = Manifest.load(companion.manifest_path)
     if rig is None:
         rig = build_rig(ws, library or FixtureLibrary())
+    attached: dict[str, int] = {}
+    for key, entry in manifest.entries.items():
+        if not entry.detached:
+            attached[key.split("/", 1)[0]] = attached.get(key.split("/", 1)[0], 0) + 1
     rec = reconcile(ws, manifest)
     report.detached, report.removed_by_user = list(rec.detached), list(rec.removed_by_user)
+    missing: dict[str, list[str]] = {}
+    for key in rec.removed_by_user:
+        missing.setdefault(key.split("/", 1)[0], []).append(key)
+    for song_key, keys in missing.items():
+        if len(keys) * 2 > attached.get(song_key, 0):
+            report.overwritten += len(keys)
+            report.removed_by_user = [k for k in report.removed_by_user if k not in keys]
     alloc = Allocator(ws, manifest)
 
     ready: dict[str, Path] = {}

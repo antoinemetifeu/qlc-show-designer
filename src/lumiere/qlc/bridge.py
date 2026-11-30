@@ -60,10 +60,16 @@ class QlcBridge:
 
     @classmethod
     def from_env(cls) -> "QlcBridge":
-        return cls(
-            host=os.environ.get("LUMIERE_QLC_HOST", "127.0.0.1"),
-            port=int(os.environ.get("LUMIERE_QLC_PORT", "9999")),
-        )
+        raw_port = os.environ.get("LUMIERE_QLC_PORT", "").strip() or "9999"
+        try:
+            port = int(raw_port)
+            if not 0 < port < 65536:
+                raise ValueError
+        except ValueError:
+            raise QlcUnavailable(
+                f"LUMIERE_QLC_PORT must be a port number between 1 and 65535, got '{raw_port}'."
+            ) from None
+        return cls(host=os.environ.get("LUMIERE_QLC_HOST", "127.0.0.1"), port=port)
 
     def _unavailable(self) -> QlcUnavailable:
         return QlcUnavailable(
@@ -113,6 +119,11 @@ class QlcBridge:
                     f"http://{self.host}:{self.port}/loadProject", content=xml
                 )
                 resp.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            raise QlcUnavailable(
+                f"QLC+ refused the project (HTTP {exc.response.status_code}). QLC+ is running, so this is not a "
+                "-w problem: the project may be invalid or QLC+ may be busy; check that it opens in QLC+, then retry."
+            ) from exc
         except httpx.HTTPError as exc:
             raise self._unavailable() from exc
         try:

@@ -136,7 +136,7 @@ async def test_load_in_qlc_exact_message(fake_qlc, reference_copy, monkeypatch):
     fake_qlc.functions = {1: "A", 2: "B"}
     assert await load_in_qlc(str(reference_copy)) == (
         "Project loaded into QLC+ (2 functions). Warning: QLC+ keeps the file name it was "
-        "started with — do not save with Cmd+S unless it is this same project; otherwise "
+        "started with — do not save (Cmd+S / Ctrl+S) unless it is this same project; otherwise "
         "restart QLC+ with -o <project> -w."
     )
 
@@ -209,15 +209,15 @@ async def test_analyze_song_with_project_gives_song_id(project, click120):
 
 async def test_correct_structure_roundtrip(project, click120):
     first = await analyze_song(str(click120), str(project))
-    part = re.search(r"- (\w+) 0:00", first).group(1)
+    part = re.search(r"- (\w+) 0\.00", first).group(1)
     out = await correct_structure(str(project), "ete-120", [{"action": "rename", "part": part, "name": "intro"}])
-    assert "- intro 0:00" in out and "Song id: ete-120" in out
-    assert "- intro 0:00" in await analyze_song(str(click120), str(project))
+    assert "- intro 0.00" in out and "Song id: ete-120" in out
+    assert "- intro 0.00" in await analyze_song(str(click120), str(project))
     bad = await correct_structure(str(project), "ete-120", [{"action": "rename", "part": "nope", "name": "x"}])
     assert "Unknown part 'nope'" in bad
     assert "Unknown song" in await correct_structure(str(project), "zzz", [])
     assert "Corrections removed." in await correct_structure(str(project), "ete-120", [])
-    assert "- intro 0:00" not in await analyze_song(str(click120), str(project))
+    assert "- intro 0.00" not in await analyze_song(str(click120), str(project))
 
 
 async def test_list_effects():
@@ -326,6 +326,8 @@ async def test_preview_creates_then_replaces(fake_qlc, project, click120, monkey
 
     out = await preview(str(project), "ete-120", "part_1")
     assert 'AI/_preview/ete-120-part_1' in out
+    assert "anything unsaved there was replaced" in out
+    assert "unsaved changes in" in (preview.__doc__ or "")
 
     def previews():
         ws = Workspace.load(project)
@@ -396,3 +398,32 @@ async def test_reattach(project, click120):
     key = next(k for k, e in entries.items() if e.detached)
     assert "1 element(s) will be regenerated" in await reattach(str(project), [key])
     assert "detached" not in await build(str(project))
+
+
+async def test_missing_fixture_definitions_are_reported_first(project, click120, tmp_path, monkeypatch):
+    empty = tmp_path / "no-fixtures"
+    empty.mkdir()
+    monkeypatch.setenv("LUMIERE_FIXTURE_DIRS", str(empty))
+    out = await read_rig(str(project))
+    assert out.startswith("WARNING:") and "LUMIERE_FIXTURE_DIRS" in out and str(empty) in out
+    await write_plan(str(project), plan_yaml(click120))
+    checked = await validate_plan(str(project))
+    assert "[warning] rig:" in checked and "LUMIERE_FIXTURE_DIRS" in checked
+    assert "cannot check `static` on group `Ref Group`: fixture definitions not found" in checked
+    built = await build(str(project))
+    assert built.startswith("WARNING:") and "LUMIERE_FIXTURE_DIRS" in built
+
+
+async def test_pydantic_errors_are_readable(project, click120):
+    await analyze_song(str(click120), str(project))
+    out = await define_positions(str(project), {"front": {"Ref Group": {"pan": 10}}})
+    assert "tilt" in out and "pydantic" not in out.lower() and "https://" not in out
+    out = await correct_structure(str(project), "ete-120", [{"action": "explode", "part": "x"}])
+    assert "https://" not in out and "pydantic" not in out.lower() and "correction #1" in out
+
+
+async def test_analyze_song_expands_the_user_home(click120, monkeypatch):
+    monkeypatch.setenv("HOME", str(click120.parent.parent))
+    rel = "~/" + str(click120.relative_to(click120.parent.parent))
+    out = await analyze_song(rel)
+    assert "BPM" in out

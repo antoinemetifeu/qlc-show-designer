@@ -10,14 +10,23 @@ from lumiere.rig.fixture_def import FixtureDef, parse_fixture_def
 
 
 def default_fixture_dirs() -> list[Path]:
-    """Definition folders: LUMIERE_FIXTURE_DIRS (separated by ':'), otherwise QLC+ on Mac."""
+    """Definition folders: LUMIERE_FIXTURE_DIRS (separated by os.pathsep), otherwise QLC+'s own folders.
+
+    Defaults cover macOS (app bundle and user folder), Linux (/usr/share/qlcplus, ~/.qlcplus) and
+    Windows (C:\\QLC+\\Fixtures and %LOCALAPPDATA%\\QLC+\\Fixtures).
+    """
     override = os.environ.get("LUMIERE_FIXTURE_DIRS", "")
     if override.strip():
-        return [Path(p).expanduser() for p in override.split(":") if p.strip()]
+        return [Path(p).expanduser() for p in override.split(os.pathsep) if p.strip()]
     apps = sorted(Path("/Applications").glob("QLC+*.app"))
-    return [a / "Contents/Resources/Fixtures" for a in apps] + [
-        Path.home() / "Library/Application Support/QLC+/Fixtures"
-    ]
+    dirs = [a / "Contents/Resources/Fixtures" for a in apps]
+    dirs.append(Path.home() / "Library/Application Support/QLC+/Fixtures")
+    dirs += [Path("/usr/share/qlcplus/fixtures"), Path.home() / ".qlcplus/fixtures"]
+    dirs.append(Path("C:\\QLC+\\Fixtures"))
+    local = os.environ.get("LOCALAPPDATA", "").strip()
+    if local:
+        dirs.append(Path(local) / "QLC+" / "Fixtures")
+    return dirs
 
 
 def _read_ids(path: Path) -> tuple[str, str] | None:
@@ -41,6 +50,14 @@ class FixtureLibrary:
     def __init__(self, dirs: list[Path] | None = None) -> None:
         self._dirs = list(dirs) if dirs is not None else default_fixture_dirs()
         self._index: dict[tuple[str, str], Path] | None = None
+
+    @property
+    def dirs(self) -> list[Path]:
+        return list(self._dirs)
+
+    def searched_text(self) -> str:
+        """Folders searched, for messages when definitions are missing."""
+        return "; ".join(str(d) for d in self._dirs) or "none"
 
     def _build_index(self) -> dict[tuple[str, str], Path]:
         index: dict[tuple[str, str], Path] = {}

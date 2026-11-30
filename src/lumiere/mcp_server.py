@@ -14,6 +14,7 @@ from pathlib import Path
 import soundfile as sf
 import yaml
 from mcp.server.mcpserver import MCPServer
+from pydantic import ValidationError
 
 from lumiere.audio import analysis as audio_analysis
 from lumiere.audio.analysis import Correction, SongAnalysis
@@ -22,13 +23,20 @@ from lumiere.manifest import Allocator, Manifest, reattach as manifest_reattach
 from lumiere.plan import positions as pos_mod
 from lumiere.plan.effects import describe_effects
 from lumiere.plan.schema import Plan
-from lumiere.plan.validate import format_problems, validate_plan as check_plan
+from lumiere.plan.validate import Problem, _pydantic_problems, format_problems, validate_plan as check_plan
 from lumiere.project import Companion
 from lumiere.qlc.bridge import FunctionInfo, QlcBridge, QlcUnavailable
 from lumiere.qlc.functions import ShowItem, ShowTrack, add_fixture_group, add_show
 from lumiere.qlc.workspace import Workspace, q
 from lumiere.rig.library import FixtureLibrary
-from lumiere.rig.model import RigModel, build_rig, orientation_warnings, propose_groups, summarize_rig
+from lumiere.rig.model import (
+    RigModel,
+    build_rig,
+    definitions_notice,
+    orientation_warnings,
+    propose_groups,
+    summarize_rig,
+)
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
@@ -70,6 +78,8 @@ def _safe(fn):
             return f"Cannot read the QLC+ project (invalid XML): {exc}"
         except OSError as exc:
             return f"Cannot read file: {exc.filename or ''} ({exc.strerror or exc})".replace(" ()", "")
+        except ValidationError as exc:  # never show pydantic's own text (it links to its docs)
+            return "Invalid input:\n" + format_problems(_pydantic_problems(exc, {}))
         except ValueError as exc:  # explained errors (corrections, groups, manifest keys)
             return str(exc)
         except Exception as exc:  # noqa: BLE001 - tool boundary
@@ -106,6 +116,11 @@ def _project(project: str) -> Path:
 def _audio_file(project: Path, audio: str) -> Path:
     path = Path(audio).expanduser()
     return path if path.is_absolute() else project.parent / path
+
+
+def _problem_lines(exc: ValidationError, what: str) -> str:
+    """A pydantic error as readable English lines (no pydantic URLs)."""
+    return f"Invalid {what}:\n" + format_problems(_pydantic_problems(exc, {}))
 
 
 def _rig(project: Path) -> RigModel:
@@ -180,7 +195,11 @@ def _validate(project: Path, text: str):
     rig = _rig(project)
     positions, _ = _positions(project, rig)
     analyses = _analyses_of(project, raw)
-    return check_plan(text, rig, analyses, positions), rig, positions, analyses
+    problems = check_plan(text, rig, analyses, positions)
+    notice = definitions_notice(rig)
+    if notice:
+        problems = [Problem("warning", "rig", notice), *problems]
+    return problems, rig, positions, analyses
 
 
 # --- rig -------------------------------------------------------------------------------------
@@ -198,7 +217,11 @@ async def read_rig(project: str) -> str:
     """
     path = _project(project)
     rig = _rig(path)
-    lines = [summarize_rig(rig)]
+    lines = []
+    notice = definitions_notice(rig)
+    if notice:
+        lines.append(f"WARNING: {notice}")
+    lines.append(summarize_rig(rig))
     placed = [f for f in sorted(rig.fixtures.values(), key=lambda f: f.id) if f.position_mm is not None]
     if placed:
         lines.append("Positions in the 3D view (mm x/y/z, rotation x/y/z in degrees):")
@@ -263,7 +286,10 @@ async def define_positions(project: str, positions: dict[str, dict[str, dict[str
     merged = {name: dict(table) for name, table in base.items()}
     for name, table in positions.items():
         for group, value in table.items():
-            merged.setdefault(name, {})[group] = pos_mod.Position.model_validate(value)
+            try:
+                merged.setdefault(name, {})[group] = pos_mod.Position.model_validate(value)
+            except ValidationError as exc:
+                raise ValueError(_problem_lines(exc, f"position `{name}` for group `{group}` (needs pan and tilt)")) from None
     companion = Companion(path)
     companion.write_text(companion.positions_path, pos_mod.dump_positions(merged))
     note = f" Defaults are {pos_mod.APPROXIMATE}." if is_default else ""
@@ -285,7 +311,7 @@ async def analyze_song(audio: str, project: str | None = None) -> str:
         project: path of the .qxw file (optional).
     """
     if project is None:
-        result = await asyncio.to_thread(audio_analysis.analyze_song, Path(audio))
+        result = await asyncio.to_thread(audio_analysis.analyze_song, Path(audio).expanduser())
         return audio_analysis.summarize_analysis(result)
     proj = _project(project)
     file = _audio_file(proj, audio)
@@ -307,7 +333,7 @@ def _song_audio(project: Path, song_id: str) -> Path:
     songs = Companion(project).songs_path
     known = json.loads(songs.read_text(encoding="utf-8")) if songs.is_file() else {}
     if song_id in known:
-        return Path(known[song_id])
+        return Path(known[song_id]).expanduser()
     raise ValueError(f"Unknown song '{song_id}': call analyze_song with the project first.")
 
 
@@ -332,7 +358,13 @@ async def correct_structure(project: str, song_id: str, corrections: list[dict])
     if not corrections:
         path.unlink(missing_ok=True)
         return "Corrections removed.\n" + audio_analysis.summarize_analysis(base, song_id)
-    everything = _corrections(proj, song_id) + [Correction.model_validate(c) for c in corrections]
+    new = []
+    for n, c in enumerate(corrections, 1):
+        try:
+            new.append(Correction.model_validate(c))
+        except ValidationError as exc:
+            raise ValueError(_problem_lines(exc, f"correction #{n}")) from None
+    everything = _corrections(proj, song_id) + new
     result = audio_analysis.apply_corrections(base, everything)  # raises with the valid parts listed
     companion.write_text(path, json.dumps([c.model_dump(exclude_none=True) for c in everything], indent=2) + "\n")
     return audio_analysis.summarize_analysis(result, song_id)
@@ -429,11 +461,14 @@ async def build(project: str) -> str:
         compile_project, path, plan, rig, analyses, positions, library=FixtureLibrary()
     )
     lines = [report.text()]
+    notice = definitions_notice(rig)
+    if notice:
+        lines.insert(0, f"WARNING: {notice}")
     if not Companion(path).positions_path.is_file() and pos_mod.moving_groups(rig):
         lines.append(f"positions.yaml is missing: default positions were used ({pos_mod.APPROXIMATE}).")
     lines.append(
         "Next: load_in_qlc to try it (unsaved changes in QLC+ are replaced, so save them first). "
-        "To keep hand edits made in QLC+ for the next build, save with Cmd+S in QLC+ before building again."
+        "To keep hand edits made in QLC+ for the next build, save (Cmd+S / Ctrl+S) in QLC+ before building again."
     )
     return "\n".join(lines)
 
@@ -472,6 +507,8 @@ async def preview(project: str, song_id: str, part: str) -> str:
     """Play one part of a built song, lights only, from a temporary Show "AI/_preview/...".
 
     The preview replaces the previous one and is removed by the next build. Use stop to end it.
+    It also loads the project into QLC+: that REPLACES what is open there, so unsaved changes in
+    QLC+ are lost. Save first (Cmd+S / Ctrl+S).
 
     Args:
         project: path of the .qxw file.
@@ -530,7 +567,8 @@ async def preview(project: str, song_id: str, part: str) -> str:
     await bridge.set_function_running(fid, True)
     return (
         f"Previewing {song_id} / {part} ({(t1 - t0) / 1000:.1f} s, lights only) as "
-        f"\"{PREVIEW_PATH}/{name}\". Call stop to end it."
+        f"\"{PREVIEW_PATH}/{name}\". Call stop to end it. "
+        "The project was reloaded in QLC+: anything unsaved there was replaced."
     )
 
 
@@ -546,7 +584,7 @@ async def load_in_qlc(project: str) -> str:
     note = f" Stopped {stopped} running function(s) first." if stopped else ""
     return (
         f"Project loaded into QLC+ ({count} {plural}).{note} "
-        "Warning: QLC+ keeps the file name it was started with — do not save with Cmd+S unless it "
+        "Warning: QLC+ keeps the file name it was started with — do not save (Cmd+S / Ctrl+S) unless it "
         "is this same project; otherwise restart QLC+ with -o <project> -w."
     )
 

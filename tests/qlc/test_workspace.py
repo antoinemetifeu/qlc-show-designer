@@ -124,7 +124,42 @@ def test_save_elsewhere_audio_source_resolves(reference, tmp_path, short_wav):
     out.parent.mkdir(parents=True)
     ws.save(out, backup=False)
     src = [f for f in Workspace.load(out).engine.findall(q("Function")) if f.get("Path")][0].find(q("Source")).text
-    assert (out.parent / src).resolve() == short_wav.resolve()
+    assert Path(src).is_absolute() and Path(src).resolve() == short_wav.resolve()
+
+
+def test_audio_in_subfolder_is_relative_outside_is_absolute(reference, tmp_path, short_wav):
+    p = tmp_path / "proj" / "a.qxw"
+    (p.parent / "audio").mkdir(parents=True)
+    inside = p.parent / "audio" / "in.wav"
+    shutil.copy(short_wav, inside)
+    outside = tmp_path / "elsewhere" / "out.wav"
+    outside.parent.mkdir()
+    shutil.copy(short_wav, outside)
+    ws = Workspace.load(reference)
+    add_audio(ws, "In", "AI/x", inside)
+    add_audio(ws, "Out", "AI/x", outside)
+    ws.save(p, backup=False)
+    by_name = {f.get("Name"): f.find(q("Source")).text for f in Workspace.load(p).engine.findall(q("Function"))
+               if f.get("Type") == "Audio" and f.find(q("Source")) is not None}
+    assert by_name["In"] == str(Path("audio") / "in.wav")
+    assert by_name["Out"] == str(outside.resolve()) or Path(by_name["Out"]).resolve() == outside.resolve()
+    assert Path(by_name["Out"]).is_absolute()
+
+
+def test_backup_suffix_when_name_exists(reference, tmp_path, monkeypatch):
+    from datetime import datetime as real
+
+    class Frozen(real):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 1, 2, 3, 4, 5)
+
+    monkeypatch.setattr("lumiere.qlc.workspace.datetime", Frozen)
+    p = tmp_path / "p.qxw"
+    shutil.copy(reference, p)
+    ws = Workspace.load(p)
+    names = [ws.save(p).name for _ in range(3)]
+    assert names == ["p.20260102-030405.bak.qxw", "p.20260102-030405-2.bak.qxw", "p.20260102-030405-3.bak.qxw"]
 
 
 def test_failed_adds_leave_workspace_unchanged(reference, tmp_path, short_wav):

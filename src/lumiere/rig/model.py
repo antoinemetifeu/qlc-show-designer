@@ -49,6 +49,22 @@ class RigModel:
     fixtures: dict[int, Fixture] = field(default_factory=dict)
     groups: list[Group] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    searched: str = ""
+    """Fixture definition folders that were searched, for messages."""
+
+
+def definitions_notice(rig: RigModel) -> str | None:
+    """A first-run message when more than half of the fixtures have no definition."""
+    total = len(rig.fixtures)
+    missing = sum(1 for f in rig.fixtures.values() if f.definition is None)
+    if not total or missing * 2 <= total:
+        return None
+    return (
+        f"{missing} of {total} fixtures have no definition (.qxf), so their capabilities are unknown. "
+        f"Folders searched: {rig.searched or 'none'}. "
+        "Set LUMIERE_FIXTURE_DIRS to the folder(s) that hold your QLC+ fixture definitions "
+        "(separate several with the OS path separator: ':' on macOS/Linux, ';' on Windows), then restart the MCP server."
+    )
 
 
 def _has_hz(c) -> bool:
@@ -91,6 +107,14 @@ def _int(text: str, default: int = 0) -> int:
         return default
 
 
+def _round(text: str) -> int:
+    """Fractional coordinates such as "1250.5" round to the nearest whole mm (0 when unreadable)."""
+    try:
+        return round(float(text))
+    except (ValueError, OverflowError):
+        return 0
+
+
 def _positions(engine: ET.Element) -> dict[int, tuple[int, int, int]]:
     out: dict[int, tuple[int, int, int]] = {}
     for mon in engine:
@@ -99,9 +123,9 @@ def _positions(engine: ET.Element) -> dict[int, tuple[int, int, int]]:
         for item in mon:
             if local(item.tag) == "FxItem" and item.get("ID") is not None:
                 out[_int(item.get("ID", ""), -1)] = (
-                    _int(item.get("XPos", "0")),
-                    _int(item.get("YPos", "0")),
-                    _int(item.get("ZPos", "0")),
+                    _round(item.get("XPos", "0")),
+                    _round(item.get("YPos", "0")),
+                    _round(item.get("ZPos", "0")),
                 )
     return out
 
@@ -144,7 +168,7 @@ def orientation_warnings(rig: RigModel) -> list[str]:
 def build_rig(source: Path | Workspace, library: FixtureLibrary) -> RigModel:
     root = parse_workspace(source) if isinstance(source, (str, Path)) else source.root
     engine = next((e for e in root if local(e.tag) == "Engine"), None)
-    rig = RigModel()
+    rig = RigModel(searched=library.searched_text())
     if engine is None:
         rig.warnings.append("project has no Engine section")
         return rig

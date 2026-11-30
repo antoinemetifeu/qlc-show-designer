@@ -206,9 +206,13 @@ def analyze_song(
     # All-In-One success is never masked by a stale fallback.
     read_key = sha if use_allin1 else f"{sha}-librosa"
     read_keys = [read_key]
-    if use_allin1 and not structure.allin1_available():
+    installed = structure.allin1_available()
+    if use_allin1 and not installed:
         # Base install: the fallback is the only possible result, so its cache is valid.
         read_keys.append(f"{sha}-librosa")
+    elif use_allin1:
+        # All-In-One is installed but failed on this file before: do not retry it until the next ANALYSIS_VERSION.
+        read_keys.append(f"{sha}-allin1-failed")
     for key in read_keys:
         cached = cache.read_cache(cache_dir, key)
         if cached is None:
@@ -218,7 +222,12 @@ def analyze_song(
         except ValueError:
             continue
     analysis = _compute(path, use_allin1)
-    out_key = sha if analysis.structure_source == "allin1" else f"{sha}-librosa"
+    if analysis.structure_source == "allin1":
+        out_key = sha
+    elif use_allin1 and installed:
+        out_key = f"{sha}-allin1-failed"  # fallback result, marked so it is not retried on every call
+    else:
+        out_key = f"{sha}-librosa"
     try:
         cache.write_cache(cache_dir, out_key, analysis.model_dump_json())
     except OSError:
@@ -319,6 +328,10 @@ def _mmss(t: float) -> str:
     return f"{m}:{s:02d}"
 
 
+def _seconds(t: float) -> str:
+    return f"{t:.2f}"
+
+
 def _part_energy(a: SongAnalysis, s: Section) -> float:
     in_section = [e for e, b in zip(a.energy, a.beats) if s.start <= b < s.end]
     if in_section:
@@ -335,14 +348,15 @@ def summarize_analysis(a: SongAnalysis, song_id: str | None = None) -> str:
     lines = []
     if song_id:
         lines.append(f"Song id: {song_id}")
-    lines.append(f"Tempo: {a.tempo:.0f} BPM, length {_mmss(a.duration)}, {len(a.beats)} beats.")
+    lines.append(f"Tempo: {a.tempo:.0f} BPM, length {_mmss(a.duration)} ({a.duration:.2f} s), {len(a.beats)} beats.")
+    lines.append("Part times are in seconds: use them exactly for `start-end` range keys.")
     lines.append(f"Parts ({a.structure_source}):")
     for s in a.sections:
         attacks = sum(s.start <= t < s.end for t in a.onsets)
         kicks = sum(s.start <= t < s.end for t in a.kicks)
         density = attacks / (s.end - s.start) if s.end > s.start else 0.0
         lines.append(
-            f"- {s.label} {_mmss(s.start)}–{_mmss(s.end)}: mean energy {_part_energy(a, s):.2f}, "
+            f"- {s.label} {_seconds(s.start)}–{_seconds(s.end)} s ({_mmss(s.start)}–{_mmss(s.end)}): mean energy {_part_energy(a, s):.2f}, "
             f"{density:.1f} attacks/s, {kicks} {'kick' if kicks == 1 else 'kicks'}"
         )
     return "\n".join(lines)

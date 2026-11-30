@@ -13,6 +13,8 @@ class FakeQlc:
         self.last_project: bytes | None = None
         self.project_loaded = False
         self.load_delay = 0.5
+        self.load_status = 200
+        """HTTP status answered by /loadProject."""
         self.events: list[str] = []
         self.sticky: set[int] = set()
         """Function ids that ignore stop requests (a misbehaving QLC+)."""
@@ -37,6 +39,8 @@ class FakeQlc:
 
     async def _load(self, request: web.Request) -> web.Response:
         self.last_project = await request.read()
+        if self.load_status != 200:
+            return web.Response(status=self.load_status, text="error")
         self.events.append("load")
         self.project_loaded = False
 

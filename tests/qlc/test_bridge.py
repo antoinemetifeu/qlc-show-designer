@@ -109,3 +109,21 @@ async def test_stop_all_gives_up_after_the_timeout(fake_qlc):
     fake_qlc.status = {1: "Running"}
     fake_qlc.sticky = {1}
     assert await QlcBridge(port=fake_qlc.port).stop_all(wait=0.5) == 1
+
+
+@pytest.mark.parametrize("status", [400, 500])
+async def test_load_project_http_error_is_not_the_w_message(fake_qlc, status):
+    fake_qlc.load_status = status
+    with pytest.raises(QlcUnavailable, match=rf"refused the project \(HTTP {status}\)") as info:
+        await QlcBridge(port=fake_qlc.port).load_project(b"<Workspace/>")
+    assert "-w option" not in str(info.value)
+
+
+@pytest.mark.parametrize("value", ["abc", "0", "70000", ""])
+def test_invalid_port_env_is_an_english_error(monkeypatch, value):
+    monkeypatch.setenv("LUMIERE_QLC_PORT", value)
+    if value == "":
+        assert QlcBridge.from_env().port == 9999
+        return
+    with pytest.raises(QlcUnavailable, match="LUMIERE_QLC_PORT must be a port number"):
+        QlcBridge.from_env()

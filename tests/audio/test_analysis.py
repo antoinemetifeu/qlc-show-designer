@@ -41,7 +41,7 @@ def test_allin1_absent_falls_back(click120, tmp_path, monkeypatch):
 def test_summary_english(click120):
     s = summarize_analysis(analyze_song(click120, use_allin1=False))
     assert s.startswith("Tempo: 120 BPM, length ") and "Parts (librosa):" in s
-    assert "- part_1 0:00–" in s and ": mean energy " in s
+    assert "- part_1 0.00–" in s and " s (0:00–" in s and " s), " in s and ": mean energy " in s
 
 
 def test_pink_noise_contiguous_sections(pink20s):
@@ -68,6 +68,8 @@ def test_fallback_not_cached_under_allin1_key(click120, tmp_path, monkeypatch):
     monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: None)
     assert analyze_song(click120, cache_dir=cache_dir).structure_source == "librosa"
     assert cache.read_cache(cache_dir, cache.file_sha256(click120)) is None
+    for marker in cache_dir.glob("*-allin1-failed.json"):
+        marker.unlink()  # a new ANALYSIS_VERSION (or a manual clean) lets All-In-One be tried again
 
     fake = ([0.0, 2.0], [Section(label="intro", start=0.0, end=10.0),
                          Section(label="verse", start=10.0, end=20.0)])
@@ -87,17 +89,27 @@ def test_default_cache_hit_when_allin1_not_installed(click120, tmp_path, monkeyp
     assert analyze_song(click120, cache_dir=cache_dir) == first
 
 
-def test_installed_but_failing_allin1_recomputes(click120, tmp_path, monkeypatch):
+def test_installed_but_failing_allin1_is_not_retried_every_call(click120, tmp_path, monkeypatch):
     cache_dir = tmp_path / "cache"
+    calls = []
     monkeypatch.setattr("lumiere.audio.structure.allin1_available", lambda: True)
+    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: calls.append(p) or None)
+    first = analyze_song(click120, cache_dir=cache_dir)
+    assert len(calls) == 1
+    assert analyze_song(click120, cache_dir=cache_dir) == first
+    assert len(calls) == 1  # the fallback is cached under its marker
+
+
+def test_allin1_installed_later_reanalyses(click120, tmp_path, monkeypatch):
+    cache_dir = tmp_path / "cache"
+    calls = []
+    monkeypatch.setattr("lumiere.audio.structure.allin1_available", lambda: False)
     monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: None)
     analyze_song(click120, cache_dir=cache_dir)
-    calls = []
-    monkeypatch.setattr(
-        "lumiere.audio.structure.analyze_structure", lambda p: calls.append(p) or None
-    )
+    monkeypatch.setattr("lumiere.audio.structure.allin1_available", lambda: True)
+    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: calls.append(p) or None)
     analyze_song(click120, cache_dir=cache_dir)
-    assert calls  # All-In-One was tried again, not masked by the cached fallback
+    assert calls  # the extra went from absent to present: it is tried
 
 
 def test_cache_write_failure_keeps_analysis(click120, tmp_path, monkeypatch):
@@ -311,8 +323,8 @@ def test_summary_energy_of_beatless_part_comes_from_rms():
     )
     s = summarize_analysis(a, song_id="demo")
     assert "Song id: demo" in s
-    assert "- intro 0:00–0:10: mean energy 0.50" in s
-    assert "- main 0:10–0:20: mean energy 1.00" in s
+    assert "- intro 0.00–10.00 s (0:00–0:10): mean energy 0.50" in s
+    assert "- main 10.00–20.00 s (0:10–0:20): mean energy 1.00" in s
 
 
 def test_summary_reports_attacks_and_kicks():

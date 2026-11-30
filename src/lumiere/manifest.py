@@ -51,7 +51,7 @@ class Reconciliation:
 
 
 def fingerprint(el: ET.Element) -> str:
-    """SHA-256 of the canonical XML, ignoring indentation and QLC+'s `Color` on ShowFunction."""
+    """SHA-256 of the canonical XML, ignoring indentation, QLC+'s `Color` on ShowFunction and the `Duration` of an Audio function's Speed."""
     clone = copy.deepcopy(el)
     for node in clone.iter():
         node.tail = None
@@ -59,6 +59,8 @@ def fingerprint(el: ET.Element) -> str:
             node.text = None
         if node.tag == q("ShowFunction"):
             node.attrib.pop("Color", None)
+        if node.tag == q("Speed") and clone.get("Type") == "Audio":
+            node.attrib.pop("Duration", None)  # QLC+ rewrites the audio length on save
     xml = ET.tostring(clone, encoding="unicode")
     canon = ET.canonicalize(xml_data=xml, strip_text=True)
     return hashlib.sha256(canon.encode("utf-8")).hexdigest()

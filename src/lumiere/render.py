@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
+
 from lumiere.plan.colors import BASE_COLORS, parse_color
 from lumiere.plan.schema import Position
 from lumiere.rig.fixture_def import Capability
 from lumiere.rig.model import Fixture
 
-__all__ = ["BASE_COLORS", "look_values", "parse_color", "scale_intensity"]
+__all__ = ["BASE_COLORS", "look_values", "parse_color", "scale_intensity", "shutter_open"]
 
 _STROBE_HZ_PRESETS = ("StrobeFreqRange", "StrobeFrequency")
 _MAX_STROBE_HZ = 20.0
@@ -82,15 +84,33 @@ def _wheel_value(fx: Fixture, idx: int, color: tuple[int, int, int] | None) -> i
     return (best.min + best.max) // 2
 
 
-def _shutter_open(fx: Fixture, idx: int) -> int:
+_STROBING_PRESET_PREFIXES = ("Strobe", "ShutterStrobe", "Pulse", "Ramp", "Random")
+_BAD_OPEN_WORDS = ("strobe", "pulse", "random")
+
+
+def _is_open_label(label: str) -> bool:
+    """A label that clearly says "no strobing": open / no function / off / no strobe."""
+    text = label.lower().replace("no strobe", "no_effect")
+    if any(w in text for w in _BAD_OPEN_WORDS):
+        return False
+    return "open" in text or "no function" in text or "no_effect" in text or re.search(r"\boff\b", text) is not None
+
+
+def shutter_open(fx: Fixture, idx: int) -> int | None:
+    """DMX value that leaves the shutter open without strobing, or None when none is recognisable.
+
+    Only a ShutterOpen preset or a label that says open / no function / off / no strobe
+    (and does not mention strobe, pulse or random) counts. A channel without capabilities
+    has no recognisable value either: callers use 0.
+    """
     caps = fx.channels[idx].capabilities
     for c in caps:
         if c.preset == "ShutterOpen":
             return c.min
     for c in caps:
-        if "open" in c.label.lower():
+        if not c.preset.startswith(_STROBING_PRESET_PREFIXES) and _is_open_label(c.label):
             return c.min
-    return 255
+    return None
 
 
 def _to_float(text: str, default: float) -> float:
@@ -100,9 +120,15 @@ def _to_float(text: str, default: float) -> float:
         return default
 
 
-def _strobe_value(fx: Fixture, idx: int, hz: float, max_hz: float) -> int | None:
+def _strobe_value(fx: Fixture, idx: int, hz: float, max_hz: float) -> int:
+    """Value for a strobe at `hz`: from the channel's ranges, or 0..20 Hz over 0..255 without ranges.
+
+    0 (not strobing) when the channel has ranges but none of them is a recognised strobe preset.
+    """
     caps = fx.channels[idx].capabilities
     hz = max(0.0, min(hz, max_hz, _MAX_STROBE_HZ))
+    if not caps:
+        return _dmx(hz / _MAX_STROBE_HZ * 255)
     for c in caps:
         if c.preset in _STROBE_HZ_PRESETS:
             lo = _to_float(c.res1, 0.0)
@@ -113,7 +139,7 @@ def _strobe_value(fx: Fixture, idx: int, hz: float, max_hz: float) -> int | None
     for c in caps:
         if c.preset.startswith(("StrobeSlowToFast", "ShutterStrobe")):
             return _dmx(c.min + hz / _MAX_STROBE_HZ * (c.max - c.min))
-    return None
+    return 0
 
 
 def _position(fx: Fixture, pos: Position) -> dict[int, int]:
@@ -147,7 +173,7 @@ def look_values(
     """DMX values (channel index -> 0..255) for one fixture showing the given look.
 
     Only channels the look addresses are returned (callers merge); everything else stays 0.
-    The shutter/strobe channel is always set (open unless `strobe_hz` is given).
+    The shutter/strobe channel is always set: a recognised "open" value, else 0, unless `strobe_hz` is given.
 
     Colour mixing: RGB(+W/A/UV) emitters get the colour, with white = min(r, g, b)
     extracted, amber = min(r, g) for warm colours, and UV = blue for violet-ish colours.
@@ -185,10 +211,10 @@ def look_values(
                 out[i] = value
 
     for i in _indices(fx, "strobe"):
-        value = None
         if strobe_hz is not None and strobe_hz > 0:
-            value = _strobe_value(fx, i, strobe_hz, max_hz)
-        out[i] = value if value is not None else _shutter_open(fx, i)
+            out[i] = _strobe_value(fx, i, strobe_hz, max_hz)
+        else:
+            out[i] = shutter_open(fx, i) or 0
 
     if position is not None:
         out.update(_position(fx, position))

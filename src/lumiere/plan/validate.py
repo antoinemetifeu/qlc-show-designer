@@ -157,11 +157,11 @@ def _check_layer(c: _Ctx, where: str, gname: str, layer: Layer, an: SongAnalysis
         if an.tempo <= 0:
             c.add(
                 "warning", where,
-                f"sync `kick` needs a detected tempo and this song has none; falling back to `beat` "
+                f"sync `kick` needs a detected tempo and this song has none; falling back to the downbeats of a 4-beat grid "
                 f"at rules.fallback_bpm ({rules.fallback_bpm:g} BPM)",
             )
         elif not an.kicks:
-            c.add("warning", where, "no kicks were detected in this song; sync `kick` falls back to `beat`")
+            c.add("warning", where, "no kicks were detected in this song; sync `kick` falls back to the downbeats")
     for name, value in layer.params.items():
         pw = f"{where}.params.{name}"
         p = spec.params.get(name)

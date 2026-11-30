@@ -280,6 +280,18 @@ def test_fingerprint_ignores_show_color(ws):
     assert fingerprint(el) != before
 
 
+def test_fingerprint_ignores_audio_speed_duration():
+    ns = q("x")[1:-2]
+    audio = ET.fromstring(f'<Function xmlns="{ns}" ID="1" Type="Audio"><Speed FadeIn="0" Duration="1000"/></Function>')
+    before = fingerprint(audio)
+    audio.find(q("Speed")).set("Duration", "58123")
+    assert fingerprint(audio) == before
+    scene = ET.fromstring(f'<Function xmlns="{ns}" ID="2" Type="Scene"><Speed FadeIn="0" Duration="1000"/></Function>')
+    other = fingerprint(scene)
+    scene.find(q("Speed")).set("Duration", "5")
+    assert fingerprint(scene) != other
+
+
 def test_save_load_format(tmp_path):
     m = Manifest()
     m.record("b", ET.fromstring(f'<Function xmlns="{q("x")[1:-2]}" ID="3"/>'))

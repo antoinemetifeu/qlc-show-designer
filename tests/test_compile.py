@@ -190,7 +190,9 @@ def test_acoustic_is_restrained(tmp_path, lib):
                 if fx.channels[ch].kind == "dimmer":
                     assert v <= round(255 * 0.45), key
                 if fx.channels[ch].kind == "strobe":
-                    assert v == 0 or fx.channels[ch].capabilities, key  # never strobing
+                    assert v == 0, key  # never strobing
+                if fx.definition is not None and fx.definition.type.lower() == "strobe":
+                    assert v == 0, key  # strobe-only fixtures stay dark
 
 
 # --- translation rules ---------------------------------------------------------------------
@@ -352,6 +354,75 @@ def test_hand_edited_scene_is_kept_and_still_in_the_show(tmp_path, lib):
     assert third.detached == [] and third.created == 0
     assert s.fn(key).find(q("FixtureVal")).text == "0,12"
     assert any(i == fid for i, _, _ in s.tracks()["Face"])
+
+
+def test_hand_edited_chaser_with_deleted_step_stays_in_the_show(tmp_path, lib):
+    s = Setup(tmp_path, "rock_full")
+    s.build(lib)
+    m = s.manifest()
+    step = m.entries["anthem/verse/Contres/chase/step-2"].function_id
+    chaser = m.entries["anthem/verse/Contres/chase"].function_id
+    ws = s.ws()
+    ws.remove_function(step)
+    el = ws.function_element(chaser)
+    for st in list(el.findall(q("Step"))):
+        if int(st.text) == step:
+            el.remove(st)  # what QLC+ does when a used function is deleted
+    ws.save(s.project, backup=False)
+    report = s.build(lib)
+    assert "anthem/verse/Contres/chase" in report.detached
+    assert s.ws().function_element(chaser) is not None
+    assert any(i == chaser for i, _, _ in s.tracks()["Contres"])
+    assert s.build(lib).errors == []
+    assert any(i == chaser for i, _, _ in s.tracks()["Contres"])
+
+
+def test_audio_rewritten_by_qlc_is_not_reported_as_edited(tmp_path, lib):
+    s = Setup(tmp_path, "rock_full")
+    s.build(lib)
+    ws = s.ws()
+    audio = next(e for k, e in s.manifest().entries.items() if k.endswith("/audio"))
+    speed = ws.function_element(audio.function_id).find(q("Speed"))
+    speed.set("Duration", str(int(speed.get("Duration")) + 321))
+    ws.save(s.project, backup=False)
+    report = s.build(lib)
+    assert report.detached == []
+
+
+def test_strobe_only_fixtures_stay_dark_unless_strobed(tmp_path, lib):
+    s = Setup(tmp_path, "rock_full")
+    s.build(lib)
+    ws, rig, m = s.ws(), build_rig(s.project, lib), s.manifest()
+    seen = False
+    for key, entry in m.entries.items():
+        el = ws.function_element(entry.function_id)
+        if el.get("Type") != "Scene":
+            continue
+        for fid, chans in scene_values(el).items():
+            fx = rig.fixtures[fid]
+            if fx.definition is not None and fx.definition.type.lower() == "strobe":
+                seen = True
+                if "/look/" in key:  # the explicit flash accent on Blinders may light them
+                    assert all(v == 0 for v in chans.values()), key
+    assert seen
+
+
+def test_blocked_song_with_pending_reattach_is_not_stale(tmp_path, lib):
+    from lumiere.manifest import reattach
+    s = Setup(tmp_path, "rock_full")
+    s.build(lib)
+    key = "anthem/verse/Face/static"
+    ws = s.ws()
+    ws.function_element(s.manifest().entries[key].function_id).find(q("FixtureVal")).text = "0,12"
+    ws.save(s.project, backup=False)
+    s.build(lib)
+    m = s.manifest()
+    reattach(m, [key])
+    m.save(Companion(s.project).manifest_path)
+    (s.dir / "anthem.wav").unlink()
+    report = s.build(lib)
+    assert report.stale == []
+    assert s.manifest().entries[key].reattach_pending
 
 
 def test_step_deleted_by_hand_skips_its_chaser(tmp_path, lib):

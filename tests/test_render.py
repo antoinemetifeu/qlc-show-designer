@@ -8,6 +8,7 @@ from lumiere.rig.fixture_def import Capability, ChannelDef, FixtureDef, parse_fi
 from lumiere.rig.model import Fixture
 
 QXF = Path(__file__).parent / "data" / "qxf"
+LIBRARY = Path("/Applications/QLC+.app/Contents/Resources/Fixtures")
 
 
 def make(kinds, fdef=None, caps=None):
@@ -93,12 +94,73 @@ def test_shutter_open_default_and_strobe():
     assert look_values(fx, None, 1.0, strobe_hz=50, max_hz=100)[s] == 255
 
 
-def test_shutter_open_by_label_then_255():
+def test_shutter_open_by_preset_or_label_else_zero():
     caps = {0: [Capability(0, 20, label="Shutter Open"), Capability(21, 255, preset="StrobeSlowToFast")]}
     fx = make(["strobe"], caps=caps)
     assert look_values(fx, None, 1.0) == {0: 0}
     assert look_values(fx, None, 1.0, strobe_hz=10, max_hz=20) == {0: round(21 + 0.5 * 234)}
-    assert look_values(make(["strobe"]), None, 1.0) == {0: 255}
+    preset = {0: [Capability(0, 9, label="x"), Capability(10, 20, preset="ShutterOpen"), Capability(21, 255, preset="StrobeSlowToFast")]}
+    assert look_values(make(["strobe"], caps=preset), None, 1.0) == {0: 10}
+
+
+def test_shutter_without_open_value_is_never_a_strobing_value():
+    # No capabilities, or only strobing ranges: 0, never 255.
+    assert look_values(make(["strobe"]), None, 1.0) == {0: 0}
+    only_strobe = {0: [Capability(0, 9, label="No function"), Capability(10, 255, preset="StrobeSlowToFast")]}
+    assert look_values(make(["strobe"], caps=only_strobe), None, 1.0) == {0: 0}  # "No function" is a real open value
+    for caps in (
+        [Capability(0, 255, preset="StrobeRandom")],
+        [Capability(0, 255, preset="StrobeRandomSlowToFast")],
+        [Capability(0, 255, label="")],
+        [Capability(0, 255, label="Pulse opening slow to fast")],
+        [Capability(0, 255, label="Random strobe")],
+    ):
+        assert look_values(make(["strobe"], caps={0: caps}), None, 1.0) == {0: 0}
+    # a strobe request on a range that is not a recognised strobe preset stays at 0
+    odd = {0: [Capability(0, 255, preset="StrobeRandom")]}
+    assert look_values(make(["strobe"], caps=odd), None, 1.0, strobe_hz=5, max_hz=20) == {0: 0}
+
+
+def test_no_strobe_label_counts_as_open():
+    caps = {0: [Capability(0, 9, label="No strobe"), Capability(10, 255, preset="StrobeSlowToFast")]}
+    assert look_values(make(["strobe"], caps=caps), None, 1.0) == {0: 0}
+    caps = {0: [Capability(0, 30, label="Strobe"), Capability(31, 60, label="Off"), Capability(61, 255, preset="StrobeSlowToFast")]}
+    assert look_values(make(["strobe"], caps=caps), None, 1.0) == {0: 31}
+
+
+def test_strobe_without_ranges_maps_hz_linearly_over_20hz():
+    fx = make(["strobe"])
+    assert look_values(fx, None, 1.0, strobe_hz=10, max_hz=20) == {0: 128}
+    assert look_values(fx, None, 1.0, strobe_hz=50, max_hz=8) == {0: round(8 / 20 * 255)}
+    assert look_values(fx, None, 1.0, strobe_hz=50, max_hz=100) == {0: 255}
+
+
+@pytest.mark.skipif(not LIBRARY.is_dir(), reason="QLC+ is not installed in /Applications")
+def test_library_scan_ordinary_look_never_strobes():
+    bad = []
+    for path in sorted(LIBRARY.rglob("*.qxf")):
+        try:
+            fdef = parse_fixture_def(path)
+        except Exception:
+            continue
+        for mode, chans in fdef.modes.items():
+            fx = Fixture(1, "f", fdef.manufacturer, fdef.model, mode, 0, 0, chans, set(), definition=fdef)
+            vals = look_values(fx, (255, 0, 0), 1.0)
+            for i, ch in enumerate(chans):
+                if ch.kind != "strobe":
+                    continue
+                v = vals[i]
+                for cap in ch.capabilities:
+                    if v == 0 or not cap.min <= v <= cap.max:
+                        continue  # 0 is the least we can send: a 0 Hz range start is not a strobe
+                    label = cap.label.lower()
+                    harmless = cap.preset == "ShutterOpen" or any(w in label for w in ("open", "no ", "off", "null"))
+                    strobing = cap.preset.startswith(("Strobe", "ShutterStrobe", "Pulse", "Random")) or any(
+                        w in label for w in ("strobe", "pulse", "random")
+                    )
+                    if strobing and not harmless:
+                        bad.append((fdef.manufacturer, fdef.model, mode, ch.name, v, cap.preset, cap.label))
+    assert bad == []
 
 
 def test_position_centre_and_bounds():

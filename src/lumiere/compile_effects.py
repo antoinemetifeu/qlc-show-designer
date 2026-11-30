@@ -16,7 +16,7 @@ from lumiere.plan.colors import parse_color
 from lumiere.plan.effects import EFFECTS, EffectSpec
 from lumiere.plan.schema import Accent, Layer, Part, Plan, Position
 from lumiere.plan.validate import ABSOLUTE_STROBE_MAX_HZ
-from lumiere.render import look_values, scale_intensity
+from lumiere.render import look_values, scale_intensity, shutter_open
 from lumiere.rig.model import Fixture, RigModel
 
 RGB = tuple[int, int, int]
@@ -202,14 +202,8 @@ class _Layer:
     position: Position | None
 
 
-def _blind_strobe(hz: float | None, max_hz: float) -> int:
-    """Strobe channel without capability information: assume 0..255 is 0..20 Hz, 0 when not strobing.
-
-    255 (the renderer's default "open" value) would be the fastest rate on such channels.
-    """
-    if not hz or hz <= 0:
-        return 0
-    return round(min(hz, max_hz, ABSOLUTE_STROBE_MAX_HZ) / ABSOLUTE_STROBE_MAX_HZ * 255)
+def _strobe_only(fx: Fixture) -> bool:
+    return fx.definition is not None and fx.definition.type.lower() == "strobe"
 
 
 def _x(f: Fixture) -> float | None:
@@ -246,6 +240,7 @@ class Translator:
         self.warn = warn
         self.groups = {g.name: g for g in rig.groups}
         self.max_hz = min(plan.rules.strobe_max_hz, ABSOLUTE_STROBE_MAX_HZ)
+        self._shutter_checked: set[int] = set()
 
     # -- lookups --
 
@@ -287,17 +282,28 @@ class Translator:
 
     def values(
         self, fixtures: list[Fixture], color: RGB | None, intensity: float, level: float,
-        position: Position | None = None, strobe_hz: float | None = None,
+        position: Position | None = None, strobe_hz: float | None = None, allow_strobe_only: bool = False,
     ) -> dict[tuple[int, int], int]:
         out: dict[tuple[int, int], int] = {}
         for fx in fixtures:
             vals = look_values(fx, color, intensity, position, strobe_hz, max(self.max_hz, 0.0))
-            for i, ch in enumerate(fx.channels):
-                if ch.kind == "strobe" and not ch.capabilities and i in vals:
-                    vals[i] = _blind_strobe(strobe_hz, self.max_hz)
+            if not allow_strobe_only and _strobe_only(fx):
+                vals = {i: 0 for i in vals}  # a xenon strobe must not light up as a wash
+            self._check_shutter(fx)
             vals = scale_intensity(vals, fx, level)
             out.update({(fx.id, ch): v for ch, v in vals.items()})
         return out
+
+    def _check_shutter(self, fx: Fixture) -> None:
+        if fx.id in self._shutter_checked:
+            return
+        self._shutter_checked.add(fx.id)
+        for i, ch in enumerate(fx.channels):
+            if ch.kind == "strobe" and ch.capabilities and shutter_open(fx, i) is None and not _strobe_only(fx):
+                self.warn(
+                    f'fixture {fx.id} "{fx.name}": channel "{ch.name}" has no recognisable open shutter value; '
+                    "it is left at 0 and the fixture may stay dark"
+                )
 
     # -- parts --
 
@@ -405,7 +411,8 @@ class Translator:
         hz = float(L.params["hz"])
         if hz > self.max_hz:
             self.warn(f"{L.where}: strobe at {hz:g} Hz capped to {self.max_hz:g} Hz")
-        vals = self.values(L.fixtures, L.color, L.intensity, c.level, L.position, strobe_hz=min(hz, self.max_hz))
+        vals = self.values(L.fixtures, L.color, L.intensity, c.level, L.position, strobe_hz=min(hz, self.max_hz),
+                           allow_strobe_only=True)
         self._single(c, L, "strobe", vals, c.entry_fade)
 
     def _chaser(self, c: _Part, L: _Layer, label: str, steps: list[tuple[dict, int, int, int]], names: list[str]):
@@ -447,8 +454,9 @@ class Translator:
 
     def _hits(self, c: _Part, L: _Layer, effect: str, hit: float, fade: float, low: float) -> None:
         """Pulse/flash: a two-step chaser on regular syncs, short flash items on irregular ones."""
-        high = self.values(L.fixtures, L.color, L.intensity, c.level, L.position)
-        rest = self.values(L.fixtures, L.color, L.intensity * low, c.level, L.position)
+        allow = effect == "flash"
+        high = self.values(L.fixtures, L.color, L.intensity, c.level, L.position, allow_strobe_only=allow)
+        rest = self.values(L.fixtures, L.color, L.intensity * low, c.level, L.position, allow_strobe_only=allow)
         sync = L.layer.sync
         if sync in _REGULAR_SYNCS:
             interval = max(2, ms(c.timing.step(sync)))
@@ -535,6 +543,7 @@ class Translator:
                 vals = self.values(fixtures, None, 0.0, c.level)
                 c.out.blackouts.append((g, start, start + dur))
             else:
-                vals = self.values(fixtures, color, 1.0, c.level)
+                explicit = acc.groups != "all" and acc.effect in ("strobe", "flash")
+                vals = self.values(fixtures, color, 1.0, c.level, allow_strobe_only=explicit)
             c.add(SceneSpec(key, f"Accent {i} – {g} {label}", c.path, vals))
             c.place("Accents", key, start, start + dur, None, cuttable=False)

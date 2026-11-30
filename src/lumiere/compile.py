@@ -153,6 +153,11 @@ class _Writer:
             self.warn(f"`{key}` is produced twice by the plan; the second one is ignored")
             return self.ids.get(key)
         self._seen.add(key)
+        entry = self.manifest.entries.get(key)
+        if entry is not None and entry.detached and self.alloc.is_available(key):
+            fid = self.alloc.id_for(key)  # edited by hand: kept as edited, still referenced
+            self.ids[key] = fid
+            return fid
         if isinstance(spec, ChaserSpec):
             missing = [s.key for s in spec.steps if s.key not in self.ids]
             if missing:
@@ -162,11 +167,8 @@ class _Writer:
             if key not in self.removed_now:
                 self.report.skipped.append(f"{key} (deleted by hand)")
             return None
-        entry = self.manifest.entries.get(key)
         fid = self.alloc.id_for(key)
         self.ids[key] = fid
-        if entry is not None and entry.detached:
-            return fid  # edited by hand: kept as edited, still referenced
         self._emit(spec, fid)
         self.manifest.record(key, self.ws.function_element(fid))
         self.built.add(key)
@@ -399,7 +401,7 @@ def compile_project(
             _build_song(song, analyses[song.id], ready[song.id], plan, tr, writer, warn)
     report.warnings = list(warnings)
 
-    report.stale = manifest.finish_build(writer.built)
+    report.stale = manifest.finish_build(writer.built | set(kept))
     keep = writer.built | set(kept)
     obsolete = [k for k, e in manifest.entries.items() if not e.detached and k not in keep]
     for key in obsolete:

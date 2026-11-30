@@ -293,6 +293,19 @@ de beats bruts).
   lui-même.
 - **J1 — Un morceau, show sur timeline** : kit de démonstration (PAR RVB + lyres +
   strobe), analyse, plan, compilation, chargement, lecture.
+- **J1.5 — Voix et paroles** (prochain chantier, demandé par l'utilisateur le 2026-11-30) :
+  - **Présence de la voix** : séparation des sources (Demucs, local) → pour chaque partie,
+    les moments où la voix est présente. Usage : face et lyre sur le chanteur quand il
+    chante, effets mis en avant sur les passages instrumentaux.
+  - **Paroles minutées** : transcription locale (type Whisper) → texte mot par mot avec
+    les temps, ou paroles collées par l'utilisateur puis calées sur la voix. Claude en tire
+    le sens et l'émotion (palette, intention, contraste texte / musique) et repère les
+    mots-clés et lignes fortes (titre chanté, phrase a cappella) pour y caler accents,
+    blackouts ou coups de blinders. Nouvelle synchro du plan : sur un mot / une ligne.
+  - **Contraintes** : tout reste local ; les paroles sont protégées par le droit d'auteur
+    → utilisées pour concevoir le show, jamais enregistrées dans le projet ni republiées
+    (seuls des repères temporels et des mots-clés courts peuvent être conservés dans
+    l'analyse) ; dépendances lourdes en option, comme All-In-One.
 - **J2 — Busking** : page de console virtuelle par morceau.
 - **J3 — Concert entier** : setlist, arc dramatique, palette commune.
 - **J4 et après** : création du kit depuis une description, séparation des sources,
@@ -311,6 +324,8 @@ de beats bruts).
   réattachables sur demande (option B).
 - Tout genre musical et tout type de spectacle ; dynamique précisable par l'utilisateur.
 - MCP et skill en anglais ; l'agent s'adapte à la langue de l'utilisateur.
+- Plafond strobe par défaut à 4 Hz (relevable jusqu'à 20 sur demande explicite).
+- Prochain chantier : voix et paroles (J1.5).
 
 ## 11. Choix de Claude (à vérifier par l'utilisateur)
 

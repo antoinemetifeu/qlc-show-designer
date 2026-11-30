@@ -8,6 +8,7 @@ import soundfile as sf
 
 from lumiere.rig.library import FixtureLibrary
 
+ROOT = Path(__file__).parent.parent
 DATA = Path(__file__).parent / "data"
 sys.path.insert(0, str(Path(__file__).parent / "qlc"))
 
@@ -17,6 +18,20 @@ from fake_qlc import FakeQlc  # noqa: E402
 @pytest.fixture
 def data() -> Path:
     return DATA
+
+
+@pytest.fixture
+def qxf() -> Path:
+    return DATA / "qxf"
+
+
+@pytest.fixture
+def rock_rig():
+    from lumiere.rig.model import build_rig
+
+    if not Path("/Applications/QLC+.app/Contents/Resources/Fixtures").is_dir():
+        pytest.skip("QLC+ is not installed in /Applications: real fixture library unavailable")
+    return build_rig(ROOT / "examples/rigs/rock.qxw", FixtureLibrary())
 
 
 @pytest.fixture

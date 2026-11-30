@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from lumiere import GENERATED_PREFIX
+from lumiere._xml import parse_workspace
 
 NS = "http://www.qlcplus.org/Workspace"
 ET.register_namespace("", NS)
@@ -27,7 +28,10 @@ class Workspace:
 
     @classmethod
     def load(cls, path: Path) -> Workspace:
-        return cls(ET.parse(path), Path(path))
+        root = parse_workspace(Path(path))
+        if root.find(q("Engine")) is None:
+            raise ValueError(f"{path} is not a QLC+ workspace: it has no <Engine> section")
+        return cls(ET.ElementTree(root), Path(path))
 
     @property
     def root(self) -> ET.Element:

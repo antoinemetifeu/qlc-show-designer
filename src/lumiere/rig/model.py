@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from lumiere.rig.fixture_def import ChannelDef, child_text, local
+from lumiere._xml import child_text, local, parse_workspace
+from lumiere.rig.fixture_def import ChannelDef, FixtureDef
 from lumiere.rig.library import FixtureLibrary
+
+if TYPE_CHECKING:
+    from lumiere.qlc.workspace import Workspace
+
+_HEX = re.compile(r"#[0-9a-fA-F]{6}$")
+_COLOR_SLOT_PRESETS = {"ColorMacro", "ColorWheel"}
+_STROBE_HZ_PRESETS = {"StrobeFreqRange", "StrobeFrequency"}
 
 
 @dataclass
@@ -21,6 +31,8 @@ class Fixture:
     address: int
     channels: list[ChannelDef]
     capabilities: set[str]
+    position_mm: tuple[int, int, int] | None = None
+    definition: FixtureDef | None = None
 
 
 @dataclass
@@ -37,19 +49,36 @@ class RigModel:
     warnings: list[str] = field(default_factory=list)
 
 
-def _capabilities(kinds: set[str]) -> set[str]:
+def _has_hz(c) -> bool:
+    try:
+        return c.preset in _STROBE_HZ_PRESETS and float(c.res1) >= 0 and float(c.res2 or c.res1) > 0
+    except ValueError:
+        return False
+
+
+def _capabilities(channels: list[ChannelDef]) -> set[str]:
+    kinds = {c.kind for c in channels}
     caps: set[str] = set()
     if {"red", "green", "blue"} <= kinds:
         caps.add("rgb")
+    if {"cyan", "magenta", "yellow"} <= kinds:
+        caps.add("cmy")
     if "white" in kinds:
         caps.add("white")
     if "dimmer" in kinds:
         caps.add("dimmer")
     if "pan" in kinds and "tilt" in kinds:
         caps.add("pan_tilt")
-    for k in ("strobe", "color_wheel", "gobo", "zoom"):
+    for k in ("strobe", "gobo", "zoom"):
         if k in kinds:
             caps.add(k)
+    for ch in channels:
+        if ch.kind == "color_wheel" and any(
+            c.preset in _COLOR_SLOT_PRESETS and _HEX.match(c.res1) for c in ch.capabilities
+        ):
+            caps.add("color_wheel")
+        if ch.kind == "strobe" and any(_has_hz(c) for c in ch.capabilities):
+            caps.add("strobe_hz")
     return caps
 
 
@@ -60,17 +89,33 @@ def _int(text: str, default: int = 0) -> int:
         return default
 
 
-def build_rig(project: Path, library: FixtureLibrary) -> RigModel:
-    root = ET.parse(project).getroot()
+def _positions(engine: ET.Element) -> dict[int, tuple[int, int, int]]:
+    out: dict[int, tuple[int, int, int]] = {}
+    for mon in engine:
+        if local(mon.tag) != "Monitor":
+            continue
+        for item in mon:
+            if local(item.tag) == "FxItem" and item.get("ID") is not None:
+                out[_int(item.get("ID", ""), -1)] = (
+                    _int(item.get("XPos", "0")),
+                    _int(item.get("YPos", "0")),
+                    _int(item.get("ZPos", "0")),
+                )
+    return out
+
+
+def build_rig(source: Path | Workspace, library: FixtureLibrary) -> RigModel:
+    root = parse_workspace(source) if isinstance(source, (str, Path)) else source.root
     engine = next((e for e in root if local(e.tag) == "Engine"), None)
     rig = RigModel()
     if engine is None:
         rig.warnings.append("project has no Engine section")
         return rig
+    positions = _positions(engine)
     for el in engine:
         tag = local(el.tag)
         if tag == "Fixture":
-            _add_fixture(rig, el, library)
+            _add_fixture(rig, el, library, positions)
         elif tag == "FixtureGroup":
             ids: list[int] = []
             for head in el:
@@ -82,7 +127,12 @@ def build_rig(project: Path, library: FixtureLibrary) -> RigModel:
     return rig
 
 
-def _add_fixture(rig: RigModel, el: ET.Element, library: FixtureLibrary) -> None:
+def _add_fixture(
+    rig: RigModel,
+    el: ET.Element,
+    library: FixtureLibrary,
+    positions: dict[int, tuple[int, int, int]],
+) -> None:
     manufacturer = child_text(el, "Manufacturer")
     model = child_text(el, "Model")
     mode = child_text(el, "Mode")
@@ -102,7 +152,7 @@ def _add_fixture(rig: RigModel, el: ET.Element, library: FixtureLibrary) -> None
         )
     else:
         channels = fdef.modes[mode]
-        caps = _capabilities({c.kind for c in channels})
+        caps = _capabilities(channels)
         declared = _int(child_text(el, "Channels"), len(channels))
         if declared != len(channels):
             rig.warnings.append(
@@ -119,6 +169,8 @@ def _add_fixture(rig: RigModel, el: ET.Element, library: FixtureLibrary) -> None
         address=_int(child_text(el, "Address")),
         channels=channels,
         capabilities=caps,
+        position_mm=positions.get(fid),
+        definition=fdef,
     )
 
 

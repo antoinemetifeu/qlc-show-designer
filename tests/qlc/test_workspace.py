@@ -189,3 +189,16 @@ def test_remove_generated_spares_user_page_buttons(reference):
     add_vc_page(ws, "AI – Demo", [VcButton("Red", sid)])
     ws.remove_generated()
     assert sorted(b.get("Caption") for b in ws.root.iter(q("Button"))) == ["Perso", "Ref Button"]
+
+
+def test_workspace_without_namespace(tmp_path, reference):
+    p = tmp_path / "nons.qxw"
+    p.write_text(reference.read_text().replace(' xmlns="http://www.qlcplus.org/Workspace"', ""))
+    assert Workspace.load(p).functions()
+
+
+def test_workspace_without_engine_is_rejected(tmp_path):
+    p = tmp_path / "bad.qxw"
+    p.write_text("<Workspace/>")
+    with pytest.raises(ValueError, match="no <Engine>"):
+        Workspace.load(p)

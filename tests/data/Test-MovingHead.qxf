@@ -16,7 +16,10 @@
  <Channel Name="Pan/Tilt speed"><Group Byte="0">Speed</Group></Channel>
  <Channel Name="Dimmer"><Group Byte="0">Intensity</Group></Channel>
  <Channel Name="Shutter"><Group Byte="0">Shutter</Group></Channel>
- <Channel Name="Colour wheel"><Group Byte="0">Colour</Group></Channel>
+ <Channel Name="Colour wheel"><Group Byte="0">Colour</Group>
+  <Capability Min="0" Max="9" Preset="ColorMacro" Res1="#ffffff">White</Capability>
+  <Capability Min="10" Max="19" Preset="ColorMacro" Res1="#ff0000">Red</Capability>
+ </Channel>
  <Channel Name="Gobo wheel"><Group Byte="0">Gobo</Group></Channel>
  <Mode Name="9ch">
   <Channel Number="0">Pan</Channel>

@@ -5,6 +5,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 import soundfile as sf
 
@@ -177,3 +178,136 @@ def add_vc_page(ws: Workspace, title: str, buttons: list[VcButton]) -> None:
             "Y": str(GAP + row * (BUTTON_H + GAP)), "Width": str(BUTTON_W), "Height": str(BUTTON_H)})
         _sub(btn, "Function", {"ID": str(b.function_id)})
         _sub(btn, "Action", text="Toggle")
+
+
+@dataclass
+class ChaserStep:
+    function_id: int
+    fade_in_ms: int
+    hold_ms: int
+    fade_out_ms: int
+
+
+def add_chaser(
+    ws: Workspace, name: str, path: str, steps: list[ChaserStep], loop: bool = True,
+    function_id: int | None = None,
+) -> int:
+    func = _new_function(ws, "Chaser", name, path, function_id)
+    if not steps:
+        raise ValueError("a chaser needs at least one step")
+    known = {i for i, _, _ in ws.functions()}
+    for s in steps:
+        if s.function_id not in known:
+            raise ValueError(f"chaser step references an unknown function id: {s.function_id}")
+        if min(s.fade_in_ms, s.hold_ms, s.fade_out_ms) < 0:
+            raise ValueError(f"chaser step times must be >= 0: {s}")
+    _sub(func, "Speed", {"FadeIn": "0", "FadeOut": "0", "Duration": str(int(steps[0].hold_ms))})
+    _sub(func, "Direction", text="Forward")
+    _sub(func, "RunOrder", text="Loop" if loop else "SingleShot")
+    _sub(func, "SpeedModes", {"FadeIn": "PerStep", "FadeOut": "PerStep", "Duration": "PerStep"})
+    for n, s in enumerate(steps):
+        _sub(func, "Step", {"Number": str(n), "FadeIn": str(int(s.fade_in_ms)),
+                            "Hold": str(int(s.hold_ms)), "FadeOut": str(int(s.fade_out_ms))},
+             str(int(s.function_id)))
+    ws.insert_function(func)
+    return int(func.get("ID"))
+
+
+@dataclass
+class EfxFixture:
+    fixture_id: int
+    head: int = 0
+    start_offset: int = 0
+
+
+# (frequency, phase) for the X and Y axes, as QLC+ defaults them per algorithm
+_EFX_AXES = {
+    "Circle": ((1, 90), (1, 0)),
+    "Eight": ((2, 90), (1, 0)),
+    "Line": ((1, 0), (1, 0)),
+}
+
+
+def _fixture_ids(ws: Workspace) -> set[int]:
+    return {int(f.findtext(q("ID"))) for f in ws.engine.findall(q("Fixture")) if f.findtext(q("ID"))}
+
+
+def add_efx(
+    ws: Workspace, name: str, path: str, fixtures: list[EfxFixture],
+    algorithm: Literal["Circle", "Eight", "Line"], width: int, height: int, x_offset: int, y_offset: int,
+    duration_ms: int, propagation: Literal["Parallel", "Serial", "Asymmetric"] = "Asymmetric",
+    function_id: int | None = None,
+) -> int:
+    func = _new_function(ws, "EFX", name, path, function_id)
+    if algorithm not in _EFX_AXES:
+        raise ValueError(f"unknown EFX algorithm: {algorithm!r}")
+    if propagation not in ("Parallel", "Serial", "Asymmetric"):
+        raise ValueError(f"unknown EFX propagation mode: {propagation!r}")
+    for label, v in (("width", width), ("height", height), ("x_offset", x_offset), ("y_offset", y_offset)):
+        if not 0 <= int(v) <= 255:
+            raise ValueError(f"EFX {label} must be between 0 and 255: {v}")
+    if duration_ms <= 0:
+        raise ValueError(f"EFX duration_ms must be > 0: {duration_ms}")
+    if not fixtures:
+        raise ValueError("an EFX needs at least one fixture")
+    known = _fixture_ids(ws)
+    for f in fixtures:
+        if f.fixture_id not in known:
+            raise ValueError(f"EFX references an unknown fixture id: {f.fixture_id}")
+        if f.head < 0 or f.start_offset < 0:
+            raise ValueError(f"EFX head and start_offset must be >= 0: {f}")
+    for f in fixtures:
+        fe = _sub(func, "Fixture")
+        _sub(fe, "ID", text=str(f.fixture_id))
+        _sub(fe, "Head", text=str(f.head))
+        _sub(fe, "Mode", text="0")
+        _sub(fe, "Direction", text="Forward")
+        _sub(fe, "StartOffset", text=str(f.start_offset))
+    _sub(func, "PropagationMode", text=propagation)
+    _sub(func, "Speed", {"FadeIn": "0", "FadeOut": "0", "Duration": str(int(duration_ms))})
+    _sub(func, "Direction", text="Forward")
+    _sub(func, "RunOrder", text="Loop")
+    _sub(func, "Algorithm", text=algorithm)
+    _sub(func, "Width", text=str(int(width)))
+    _sub(func, "Height", text=str(int(height)))
+    _sub(func, "Rotation", text="0")
+    _sub(func, "StartOffset", text="0")
+    _sub(func, "IsRelative", text="0")
+    _sub(func, "DimmerControl", text="0")
+    for axis, off, (freq, phase) in zip(("X", "Y"), (x_offset, y_offset), _EFX_AXES[algorithm]):
+        ax = _sub(func, "Axis", {"Name": axis})
+        _sub(ax, "Offset", text=str(int(off)))
+        _sub(ax, "Frequency", text=str(freq))
+        _sub(ax, "Phase", text=str(phase))
+    ws.insert_function(func)
+    return int(func.get("ID"))
+
+
+def add_fixture_group(ws: Workspace, name: str, fixture_ids: list[int]) -> int:
+    """Add a FixtureGroup. The only writer allowed outside the generated `AI/` path rule."""
+    if "|" in name:
+        raise ValueError(f"'|' is not allowed in a name: {name!r}")
+    engine = ws.engine
+    groups = engine.findall(q("FixtureGroup"))
+    if any(g.findtext(q("Name")) == name for g in groups):
+        raise ValueError(f"a fixture group named {name!r} already exists")
+    if not fixture_ids:
+        raise ValueError("a fixture group needs at least one fixture")
+    known = _fixture_ids(ws)
+    for fid in fixture_ids:
+        if fid not in known:
+            raise ValueError(f"unknown fixture id: {fid}")
+    gid = max((int(g.get("ID", "-1")) for g in groups), default=-1) + 1
+    group = ET.Element(q("FixtureGroup"), {"ID": str(gid)})
+    _sub(group, "Name", text=name)
+    _sub(group, "Size", {"X": str(len(fixture_ids)), "Y": "1"})
+    for x, fid in enumerate(fixture_ids):
+        _sub(group, "Head", {"X": str(x), "Y": "0", "Fixture": str(fid)}, "0")
+    kids = list(engine)
+    for tag in ("FixtureGroup", "Fixture", "InputOutputMap"):
+        idx = [i for i, c in enumerate(kids) if c.tag == q(tag)]
+        if idx:
+            engine.insert(idx[-1] + 1, group)
+            return gid
+    engine.insert(0, group)
+    return gid

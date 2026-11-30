@@ -191,14 +191,18 @@ def _check_layer(c: _Ctx, where: str, gname: str, layer: Layer, an: SongAnalysis
         hz = layer.params.get("hz", spec.params["hz"].default)
         limit = min(rules.strobe_max_hz, ABSOLUTE_STROBE_MAX_HZ) if rules.strobe_max_hz > 0 else ABSOLUTE_STROBE_MAX_HZ
         if isinstance(hz, (int, float)) and not isinstance(hz, bool) and hz > limit:
-            why = (
-                f"the absolute safety limit of {ABSOLUTE_STROBE_MAX_HZ:g} Hz"
-                if hz > ABSOLUTE_STROBE_MAX_HZ
-                else "rules.strobe_max_hz"
-            )
+            if rules.strobe_max_hz >= ABSOLUTE_STROBE_MAX_HZ:
+                tail = f"the absolute maximum is {ABSOLUTE_STROBE_MAX_HZ:g} Hz (safety limit)"
+            elif hz > ABSOLUTE_STROBE_MAX_HZ:
+                tail = (
+                    f"rules.strobe_max_hz is {limit:g} Hz and {ABSOLUTE_STROBE_MAX_HZ:g} Hz "
+                    "is the absolute maximum (safety limit)"
+                )
+            else:
+                tail = "set by rules.strobe_max_hz"
             c.add(
                 "warning", f"{where}.params.hz",
-                f"strobe at {hz:g} Hz exceeds {why}; it will be capped to {limit:g} Hz",
+                f"strobe at {hz:g} Hz is too fast; it will be capped to {limit:g} Hz ({tail})",
             )
 
 
@@ -261,18 +265,32 @@ def _check_part(c: _Ctx, sid: str, key: str, part: Part, an: SongAnalysis | None
 
 
 def _unquoted_hex(text: str) -> list[Problem]:
+    """Find `#rrggbb` written as a bare YAML value (YAML reads it as a comment)."""
     out = []
     for n, line in enumerate(text.splitlines(), 1):
-        if line.lstrip().startswith("#"):
-            continue
         bare = re.sub(r"\"[^\"]*\"|'[^']*'", '""', line)
-        for m in _UNQUOTED_HEX.finditer(bare):
-            out.append(Problem(
-                "error", "plan",
-                f"line {n}: `{m.group(1)}` must be quoted in YAML (\"{m.group(1)}\"); "
-                "unquoted it is read as a comment",
-            ))
+        for m in re.finditer(r"#", bare):
+            i = m.start()
+            if i > 0 and not bare[i - 1].isspace():
+                continue
+            # First comment marker on the line: everything after it is a comment.
+            before = bare[:i].rstrip()
+            hexm = re.match(r"#[0-9a-fA-F]{3,8}\b", bare[i:])
+            if hexm and before and before[-1] in ":-[,{":
+                out.append(Problem(
+                    "error", "plan",
+                    f"line {n}: `{hexm.group(0)}` must be quoted in YAML (\"{hexm.group(0)}\"); "
+                    "unquoted it is read as a comment",
+                ))
+            break
     return out
+
+
+def _loads(text: str):
+    try:
+        return yaml.safe_load(text)
+    except yaml.YAMLError:
+        return None
 
 
 def validate_plan(
@@ -285,7 +303,9 @@ def validate_plan(
     if isinstance(plan_data, str):
         bad = _unquoted_hex(plan_data)
         if bad:
-            return bad
+            rest = validate_plan(_loads(plan_data), rig, analyses, positions)
+            noise = ("quoted in YAML", "`None`")
+            return bad + [p for p in rest if not any(t in p.message for t in noise)]
         try:
             raw = yaml.safe_load(plan_data)
         except yaml.YAMLError as e:

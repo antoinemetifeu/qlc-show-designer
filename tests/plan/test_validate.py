@@ -326,3 +326,26 @@ def test_param_valid_boundaries(raw, rock_rig):
     part(raw, "verse")["groups"] = {"Contres": {"effect": "chase", "params": {"division": 0.25, "background": 100}},
                                     "Lyres": {"effect": "sweep", "params": {"amplitude": 180, "bars": 1}}}
     assert check(raw, rock_rig) == []
+
+
+def test_trailing_comments_with_hex_are_fine(rock_rig):
+    text = PLAN.read_text().replace("level: 40", "level: 40  # was: #ff0000").replace(
+        "color: cyan", "color: cyan  # alt, #00ff00") .replace("accent: cyan", 'accent: cyan  # alt, #00ff00')
+    assert "# was: #ff0000" in text
+    assert check(text, rock_rig) == []
+    assert check('palette:\n  a: "#ff3000"  # alt, #00ff00\n', rock_rig)[0].message != ""
+
+
+def test_unquoted_hex_reports_with_other_problems(raw, rock_rig):
+    text = PLAN.read_text().replace('main: "#ff3000"', "main: #ff3000").replace("level: 100", "level: 300")
+    probs = check(text, rock_rig)
+    msgs = [p.message for p in probs]
+    assert any("must be quoted" in m and "line" in m for m in msgs)
+    assert any("between 0 and 100" in m for m in msgs)
+    assert not any("`None`" in m for m in msgs)
+
+
+def test_strobe_warning_names_both_limits(raw, rock_rig):
+    part(raw, "chorus")["groups"]["Strobe"]["params"]["hz"] = 30
+    [p] = check(raw, rock_rig)
+    assert "capped to 8 Hz" in p.message and "rules.strobe_max_hz" in p.message and "20 Hz" in p.message

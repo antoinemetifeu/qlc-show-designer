@@ -5,6 +5,7 @@ Pure: nothing here touches the workspace. `lumiere.compile` allocates the IDs an
 
 from __future__ import annotations
 
+import math
 import random
 import statistics
 from collections.abc import Callable
@@ -390,6 +391,31 @@ class Translator:
         )
         getattr(self, f"_fx_{effect}")(c, L)
 
+    # -- rate cap (photosensitivity) --
+
+    @property
+    def min_interval(self) -> float:
+        """Shortest time between two flashes/steps (seconds): 1 / min(rules.strobe_max_hz, 20)."""
+        return 1.0 / (self.max_hz if self.max_hz > 0 else 4.0)
+
+    def _thinned(self, L: _Layer, effect: str, before: float, after: float) -> None:
+        self.warn(
+            f"{L.where}: `{effect}` on `{L.group}` would run at {before:.1f} Hz; thinned to {after:.1f} Hz "
+            f"(cap {1 / self.min_interval:g} Hz, rules.strobe_max_hz)"
+        )
+
+    def _hold_ms(self, L: _Layer, effect: str, step: float, hold: float) -> int:
+        seconds = self._hold(L, effect, step, hold)
+        return max(ms(seconds), math.ceil(self.min_interval * 1000 - 1e-6))
+
+    def _hold(self, L: _Layer, effect: str, step: float, hold: float) -> float:
+        """Seconds a chase/colour step is held: at least the minimum interval, in whole `step`s."""
+        if hold >= self.min_interval - 1e-9:
+            return hold
+        hold_new = step * math.ceil(self.min_interval / step - 1e-9)
+        self._thinned(L, effect, 1 / hold, 1 / hold_new)
+        return hold_new
+
     # -- effects --
 
     def _single(self, c: _Part, L: _Layer, label: str, vals: dict, fade_in: int) -> None:
@@ -427,7 +453,8 @@ class Translator:
     def _fx_chase(self, c: _Part, L: _Layer) -> None:
         lit_steps = chase_order(L.fixtures, L.params["order"], L.base)
         background = float(L.params["background"]) / 100
-        hold = max(1, ms(c.timing.step(L.layer.sync) * float(L.params["division"])))
+        step = c.timing.step(L.layer.sync)
+        hold = max(1, self._hold_ms(L, "chase", step, step * float(L.params["division"])))
         steps = []
         for lit in lit_steps:
             vals: dict[tuple[int, int], int] = {}
@@ -438,7 +465,7 @@ class Translator:
         self._chaser(c, L, "chase", steps, [f"chase step {n}" for n in range(1, len(steps) + 1)])
 
     def _fx_color_cycle(self, c: _Part, L: _Layer) -> None:
-        hold = max(1, ms(c.timing.period * float(L.params["beats_per_color"])))
+        hold = max(1, self._hold_ms(L, "color_cycle", c.timing.period, c.timing.period * float(L.params["beats_per_color"])))
         steps = []
         for i, name in enumerate(L.params["colors"]):
             color = self.color(name, f"{L.where}.params.colors[{i}]")
@@ -459,13 +486,19 @@ class Translator:
         rest = self.values(L.fixtures, L.color, L.intensity * low, c.level, L.position, allow_strobe_only=allow)
         sync = L.layer.sync
         if sync in _REGULAR_SYNCS:
-            interval = max(2, ms(c.timing.step(sync)))
+            step = c.timing.step(sync)
+            k = 1
+            while step * k < self.min_interval - 1e-9:
+                k *= 2
+            if k > 1:
+                self._thinned(L, effect, 1 / step, 1 / (step * k))
+            interval = max(2, ms(step * k))
             hit_ms = min(max(1, ms(hit)), interval - 1)
             fade_ms = min(ms(fade), interval - hit_ms)
             steps = [(high, 0, hit_ms, fade_ms), (rest, 0, interval - hit_ms, 0)]
             self._chaser(c, L, effect, steps, [f"{effect} hit", f"{effect} rest"])
             return
-        events = c.timing.events(sync)
+        events = self._thin_events(c, L, effect, c.timing.events(sync))
         if sync == "kick" and not _within(c.timing.an.kicks, c.timing.t0, c.timing.t1):
             self.warn(f"{L.where}: no kicks in this part; it follows the downbeats instead")
         if effect == "pulse":
@@ -475,6 +508,17 @@ class Translator:
         track = f"{L.group} – {effect}"
         for t, nxt in zip(events, [*events[1:], c.timing.t1]):
             c.place(track, key, t, min(t + hit, nxt), L.group)
+
+    def _thin_events(self, c: _Part, L: _Layer, effect: str, events: list[float]) -> list[float]:
+        """Keep an event only if it is at least the minimum interval after the last kept one."""
+        kept: list[float] = []
+        for t in events:
+            if not kept or t - kept[-1] >= self.min_interval - 1e-9:
+                kept.append(t)
+        if len(kept) < len(events):
+            span = max(c.timing.t1 - c.timing.t0, 1e-9)
+            self._thinned(L, effect, len(events) / span, len(kept) / span)
+        return kept
 
     def _fx_sweep(self, c: _Part, L: _Layer) -> None:
         movers = [f for f in L.fixtures if "pan_tilt" in f.capabilities]

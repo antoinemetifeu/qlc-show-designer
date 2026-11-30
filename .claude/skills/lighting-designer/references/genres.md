@@ -23,7 +23,7 @@ Ways to find variety inside one style: change which group carries the signature 
 
 Each sheet: feel / palette / face and backlights / heads / strobes / signature ideas / avoid.
 
-Flash safety applies to every sheet: strobes and flashes only if the user accepted them. `flash`, fast `pulse` and fast `chase` are not capped by the tools, so plan them within `strobe_max_hz`: rate = BPM/60 per second on `beat`/`kick`, twice that on `half_beat`. On fast songs (about 150 BPM and up) use `bar`/`downbeat` sync, or `beat` only in short bursts. Never present `flash` as a gentle alternative to a strobe.
+Flash safety applies to every sheet: strobes and flashes only if the user accepted them. The tools thin `flash`, `pulse`, `chase` and `color_cycle` rates to `strobe_max_hz` (default 4 Hz), but plan them within it anyway: rate = BPM/60 per second on `beat`/`kick`, twice that on `half_beat`. On fast songs (about 150 BPM and up) use `bar`/`downbeat` sync, or `beat` only in short bursts. Never present `flash` as a gentle alternative to a strobe.
 
 ### Rock
 Feel: direct, physical. Palette: saturated primaries and warm amber, white hits; red/blue/amber for classic, one colour per song for identity. Face: warm, on all song, dips for intros. Backlights carry colour, `pulse` on `kick` in verses, `chase` or `color_cycle` in choruses. Heads: lighting the band (singer, drummer, guitarists) in verses; fans and sweeps up to the audience on chorus hits. Strobes: generous on chorus hits, drum fills and the final chorus, with blinders. Ideas: blackout before the last chorus, a solo with a single heads spot on the soloist and cooler backlight. Avoid: constant sweeping and full level from the first song.

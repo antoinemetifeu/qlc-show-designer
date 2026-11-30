@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 
 from lumiere.plan.colors import BASE_COLORS, parse_color
@@ -13,6 +14,8 @@ __all__ = ["BASE_COLORS", "look_values", "parse_color", "scale_intensity", "shut
 
 _STROBE_HZ_PRESETS = ("StrobeFreqRange", "StrobeFrequency")
 _MAX_STROBE_HZ = 20.0
+_ASSUMED_FAST_HZ = 30.0
+"""Fast end assumed for strobe channels without Hz information (real ones top out at 25-30 Hz)."""
 _COLOR_KINDS = {"red", "green", "blue", "white", "amber", "uv"}
 _DEFAULT_PAN_MAX = 540.0
 _DEFAULT_TILT_MAX = 270.0
@@ -121,24 +124,43 @@ def _to_float(text: str, default: float) -> float:
 
 
 def _strobe_value(fx: Fixture, idx: int, hz: float, max_hz: float) -> int:
-    """Value for a strobe at `hz`: from the channel's ranges, or 0..20 Hz over 0..255 without ranges.
+    """Value for a strobe at `hz`, never faster than requested.
 
-    0 (not strobing) when the channel has ranges but none of them is a recognised strobe preset.
+    With Hz ranges (StrobeFreqRange / StrobeFrequency) the value is interpolated in the range's real
+    DMX direction (a range may run fast to slow). A request below the slowest end of every Hz range
+    gives the open value (0 when none is recognisable) rather than a faster rate. Values are rounded
+    toward the slower rate. Without Hz information (no capabilities, StrobeSlowToFast / ShutterStrobe
+    ranges) the channel is assumed to span 0..30 Hz, so the real rate is approximate but stays at or
+    below the request on fixtures that top out at 30 Hz or more. 0 (not strobing) when the channel
+    has ranges but none of them is a recognised strobe preset.
     """
     caps = fx.channels[idx].capabilities
     hz = max(0.0, min(hz, max_hz, _MAX_STROBE_HZ))
     if not caps:
-        return _dmx(hz / _MAX_STROBE_HZ * 255)
+        return _dmx(math.floor(hz / _ASSUMED_FAST_HZ * 255))
+    ranges = []
     for c in caps:
         if c.preset in _STROBE_HZ_PRESETS:
-            lo = _to_float(c.res1, 0.0)
-            hi = _to_float(c.res2, lo) if c.res2 else lo
-            hz = max(lo, min(hz, hi))
-            frac = (hz - lo) / (hi - lo) if hi > lo else 0.0
-            return _dmx(c.min + frac * (c.max - c.min))
+            a = _to_float(c.res1, 0.0)
+            b = _to_float(c.res2, a) if c.res2 else a
+            ranges.append((c, a, b))
+    if ranges:
+        usable = [r for r in ranges if min(r[1], r[2]) <= hz]
+        if not usable:
+            return shutter_open(fx, idx) or 0
+        hit = next((r for r in usable if hz <= max(r[1], r[2])), None)
+        if hit is None:  # faster than every range: the fastest end we have
+            hit = max(usable, key=lambda r: max(r[1], r[2]))
+            hz = max(hit[1], hit[2])
+        c, a, b = hit
+        frac = (hz - a) / (b - a) if b != a else 0.0
+        raw = c.min + frac * (c.max - c.min)
+        # DMX up = faster when a < b: round down; DMX up = slower when a > b: round up.
+        value = math.floor(raw + 1e-9) if b >= a else math.ceil(raw - 1e-9)
+        return max(c.min, min(c.max, _dmx(value)))
     for c in caps:
         if c.preset.startswith(("StrobeSlowToFast", "ShutterStrobe")):
-            return _dmx(c.min + hz / _MAX_STROBE_HZ * (c.max - c.min))
+            return _dmx(math.floor(c.min + hz / _ASSUMED_FAST_HZ * (c.max - c.min) + 1e-9))
     return 0
 
 
@@ -168,12 +190,14 @@ def look_values(
     intensity: float,
     position: Position | None = None,
     strobe_hz: float | None = None,
-    max_hz: float = 8,
+    max_hz: float = 4,
 ) -> dict[int, int]:
     """DMX values (channel index -> 0..255) for one fixture showing the given look.
 
     Only channels the look addresses are returned (callers merge); everything else stays 0.
     The shutter/strobe channel is always set: a recognised "open" value, else 0, unless `strobe_hz` is given.
+    Strobe rates never exceed the request; on fixtures without Hz information (no capabilities,
+    StrobeSlowToFast / ShutterStrobe) a 0..30 Hz span is assumed, so those rates are approximate.
 
     Colour mixing: RGB(+W/A/UV) emitters get the colour, with white = min(r, g, b)
     extracted, amber = min(r, g) for warm colours, and UV = blue for violet-ish colours.

@@ -37,7 +37,7 @@ def test_effect_vocabulary():
     assert set(effects.EFFECTS) == {
         "static", "fade", "pulse", "chase", "color_cycle", "flash", "strobe", "sweep", "blackout",
     }
-    assert effects.EFFECTS["strobe"].params["hz"].default == 6
+    assert effects.EFFECTS["strobe"].params["hz"].default == 4
     assert effects.EFFECTS["sweep"].params["amplitude"].default == 30
     assert effects.EFFECTS["sweep"].requires == {"pan_tilt"}
     text = effects.describe_effects()
@@ -55,3 +55,9 @@ def test_parse_color():
         colors.parse_color("puce", {})
     with pytest.raises(ValueError, match="palette colour"):
         colors.parse_color("x", {"x": "nope"})
+
+
+def test_default_strobe_cap_is_four_hz():
+    from lumiere.plan.schema import Rules
+
+    assert Rules().strobe_max_hz == 4

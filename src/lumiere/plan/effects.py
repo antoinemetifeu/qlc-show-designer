@@ -80,7 +80,7 @@ EFFECTS: dict[str, EffectSpec] = {
             "strobe",
             "fast strobing at a fixed rate",
             requires=frozenset({"strobe", "strobe_hz"}),
-            params={"hz": _num(6, unit="Hz", min=0, gt=True)},
+            params={"hz": _num(4, unit="Hz", min=0, gt=True)},
             fallback="flash",
             missing="has no strobe channel",
         ),

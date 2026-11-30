@@ -17,10 +17,10 @@ from lumiere.project import Companion
 from lumiere.qlc.workspace import Workspace, q
 from lumiere.rig.library import FixtureLibrary
 from lumiere.rig.model import build_rig
+from real_library import have_real_library
 
 ROOT = Path(__file__).parent.parent
 PLANS = Path(__file__).parent / "data" / "plans"
-QLC_FIXTURES = Path("/Applications/QLC+.app/Contents/Resources/Fixtures")
 
 POSITIONS = {
     "audience": {"Lyres": Position(pan=0, tilt=-30), "Lyres beam": Position(pan=0, tilt=-20)},
@@ -35,8 +35,8 @@ SETUPS = {  # plan -> (rig, song id, part names, part edges)
 
 @pytest.fixture(scope="module")
 def lib() -> FixtureLibrary:
-    if not QLC_FIXTURES.is_dir():
-        pytest.skip("QLC+ is not installed in /Applications: real fixture library unavailable")
+    if not have_real_library():
+        pytest.skip("real fixture library unavailable (install QLC+ or set LUMIERE_FIXTURE_DIRS)")
     return FixtureLibrary()
 
 
@@ -228,7 +228,7 @@ def test_strobe_capped_and_static_never_strobes(tmp_path, lib):
     report = s.build(lib)
     assert any("capped to 8 Hz" in w for w in report.warnings)
     strobe = scene_values(s.fn("anthem/chorus/Strobe/strobe"))[14]
-    assert strobe[0] == round(8 / 20 * 255)  # flash-rate channel without capabilities: linear 0-20 Hz
+    assert strobe[0] == 68  # channel without capabilities: 0-30 Hz assumed over 0-255, never above the request
     look = scene_values(s.fn("anthem/verse/look/Strobe"))[14]
     assert look[0] == 0  # a look never sets an unknown strobe channel to its fastest value
     face = scene_values(s.fn("anthem/verse/Face/static"))
@@ -475,6 +475,31 @@ def test_parts_removed_from_the_plan_are_removed(tmp_path, lib):
     assert not [k for k in s.manifest().entries if k.startswith("anthem/outro/")]
     assert not [f for f in s.ws().functions() if "/outro" in f[2]]
     assert s.build(lib).detached == []
+
+
+def test_overwritten_project_is_reported_in_one_line(tmp_path, lib):
+    s = Setup(tmp_path, "rock_full")
+    s.build(lib)
+    ws = s.ws()
+    for entry in s.manifest().entries.values():
+        ws.remove_function(entry.function_id)  # the project was replaced by an older copy
+    ws.save(s.project, backup=False)
+    report = s.build(lib)
+    assert report.removed_by_user == [] and report.overwritten > 10
+    text = report.text()
+    assert "looks overwritten since the last build" in text and f"({report.overwritten} elements missing)" in text
+    assert 'reattach with ["all"]' in text and "Deleted by hand" not in text
+
+
+def test_backup_rotation_orders_suffixed_names(tmp_path, lib):
+    s = Setup(tmp_path, "rock_full")
+    for i in range(1, 12):
+        (s.dir / f"rock.20200101-000000-{i + 1}.bak.qxw").write_text("old")
+    (s.dir / "rock.20200101-000000.bak.qxw").write_text("old")
+    s.build(lib)
+    baks = {p.name for p in s.dir.glob("rock.*-*.bak.qxw")}
+    assert len(baks) == 10
+    assert "rock.20200101-000000.bak.qxw" not in baks  # the oldest (no suffix) went first
 
 
 def test_backups_are_rotated(tmp_path, lib):

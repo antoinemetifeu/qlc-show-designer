@@ -23,7 +23,7 @@ class ShowInfo(_Model):
 
 
 class Rules(_Model):
-    strobe_max_hz: float = 8
+    strobe_max_hz: float = 4
     fallback_bpm: float = 100
     avoid: list[str] = []
 

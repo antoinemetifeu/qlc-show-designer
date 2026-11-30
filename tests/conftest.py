@@ -11,8 +11,10 @@ from lumiere.rig.library import FixtureLibrary
 ROOT = Path(__file__).parent.parent
 DATA = Path(__file__).parent / "data"
 sys.path.insert(0, str(Path(__file__).parent / "qlc"))
+sys.path.insert(0, str(Path(__file__).parent))
 
 from fake_qlc import FakeQlc  # noqa: E402
+from real_library import have_real_library  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -35,8 +37,8 @@ def qxf() -> Path:
 def rock_rig():
     from lumiere.rig.model import build_rig
 
-    if not Path("/Applications/QLC+.app/Contents/Resources/Fixtures").is_dir():
-        pytest.skip("QLC+ is not installed in /Applications: real fixture library unavailable")
+    if not have_real_library():
+        pytest.skip("real fixture library unavailable (install QLC+ or set LUMIERE_FIXTURE_DIRS)")
     return build_rig(ROOT / "examples/rigs/rock.qxw", FixtureLibrary())
 
 

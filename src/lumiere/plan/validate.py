@@ -1,6 +1,7 @@
 """Plan validation: every problem is explained in plain English so it can be fixed."""
 
 import re
+import statistics
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -16,6 +17,7 @@ from lumiere.rig.model import RigModel
 ABSOLUTE_STROBE_MAX_HZ = 20.0
 """Photosensitivity safety ceiling: no plan may strobe faster, whatever `rules` say."""
 
+_SONG_ID = re.compile(r"[a-z0-9-]+")
 _UNQUOTED_HEX = re.compile(r"[:\-\[,]\s*(#[0-9a-fA-F]{3,8})\b")
 _RANGE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*$")
 _UNION_TAGS = {"float", "str", "int", "list[str]", "bool"}
@@ -129,7 +131,57 @@ class _Ctx:
             self.add("warning", where, f"position `{name}` has no angle for group `{group}`; it will be ignored")
 
 
-def _check_layer(c: _Ctx, where: str, gname: str, layer: Layer, an: SongAnalysis | None) -> None:
+_RATE_EFFECTS = {"flash", "pulse", "chase", "color_cycle"}
+
+
+def _expected_rate(layer: Layer, spec, an: SongAnalysis, span: tuple[float, float]) -> tuple[float, str] | None:
+    """Expected flashes (or steps) per second of a layer in a part, with a short description."""
+    t0, t1 = span
+    beats = [b for b in an.beats if t0 <= b < t1]
+    period = statistics.median(b - a for a, b in zip(beats, beats[1:])) if len(beats) >= 2 else 0.0
+    if period <= 0 and an.tempo > 0:
+        period = 60.0 / an.tempo
+    if period <= 0:
+        return None
+    sync = layer.sync
+    params = {n: layer.params.get(n, p.default) for n, p in spec.params.items()}
+    if layer.effect in ("flash", "pulse") and sync in ("onset", "kick"):
+        events = an.onsets if sync == "onset" else (an.kicks or an.downbeats)
+        inside = [t for t in events if t0 <= t < t1]
+        gaps = [b - a for a, b in zip(inside, inside[1:]) if b > a]
+        if not gaps:
+            return None
+        return 1 / min(gaps), f"its closest two `{sync}` events are {min(gaps) * 1000:.0f} ms apart"
+    step = {"half_beat": period / 2, "bar": 4 * period, "downbeat": 4 * period}.get(sync, period)
+    if layer.effect == "chase":
+        div = params.get("division")
+        step *= div if isinstance(div, (int, float)) and not isinstance(div, bool) and div > 0 else 1
+    elif layer.effect == "color_cycle":
+        n = params.get("beats_per_color")
+        step = period * (n if isinstance(n, (int, float)) and not isinstance(n, bool) and n > 0 else 4)
+    return 1 / step, f"each step lasts {step * 1000:.0f} ms"
+
+
+def _check_rate(c: _Ctx, where: str, layer: Layer, spec, an: SongAnalysis, span: tuple[float, float]) -> None:
+    rules = c.plan.rules
+    cap = min(rules.strobe_max_hz, ABSOLUTE_STROBE_MAX_HZ) if rules.strobe_max_hz > 0 else ABSOLUTE_STROBE_MAX_HZ
+    found = _expected_rate(layer, spec, an, span)
+    if found is None:
+        return
+    rate, why = found
+    if rate > cap + 1e-9:
+        c.add(
+            "warning", where,
+            f"`{layer.effect}` with sync `{layer.sync}` would run at about {rate:.1f} Hz ({why}), above the "
+            f"cap of {cap:g} Hz; the build will thin it to the cap",
+            "use a slower sync (`bar`, `downbeat`) or longer steps",
+        )
+
+
+def _check_layer(
+    c: _Ctx, where: str, gname: str, layer: Layer, an: SongAnalysis | None,
+    span: tuple[float, float] | None = None,
+) -> None:
     rules = c.plan.rules
     spec = EFFECTS.get(layer.effect)
     if spec is None:
@@ -139,6 +191,13 @@ def _check_layer(c: _Ctx, where: str, gname: str, layer: Layer, an: SongAnalysis
         c.add("error", where, f"effect `{layer.effect}` is listed in rules.avoid")
         return
     runnable = True
+    fixtures = [c.rig.fixtures[f] for f in c.groups[gname].fixture_ids if f in c.rig.fixtures]
+    if fixtures and all(f.capabilities == {"unknown"} for f in fixtures):
+        c.add(
+            "warning", where,
+            f"cannot check `{layer.effect}` on group `{gname}`: fixture definitions not found "
+            "(set LUMIERE_FIXTURE_DIRS)",
+        )
     if not c.caps_ok(gname, spec.requires):
         runnable = False
         reason = spec.missing or "has no suitable fixture"
@@ -187,6 +246,8 @@ def _check_layer(c: _Ctx, where: str, gname: str, layer: Layer, an: SongAnalysis
                 c.position(pw, value, gname)
     if layer.effect == "color_cycle" and "colors" not in layer.params:
         c.add("error", where, "`color_cycle` needs a `colors` parameter (a list of colours)")
+    if an is not None and span is not None and layer.effect in _RATE_EFFECTS:
+        _check_rate(c, where, layer, spec, an, span)
     if layer.effect == "strobe":
         hz = layer.params.get("hz", spec.params["hz"].default)
         limit = min(rules.strobe_max_hz, ABSOLUTE_STROBE_MAX_HZ) if rules.strobe_max_hz > 0 else ABSOLUTE_STROBE_MAX_HZ
@@ -236,6 +297,18 @@ def _check_part_keys(c: _Ctx, sid: str, song: Song, an: SongAnalysis) -> None:
                 c.add("error", f"songs.{sid}.parts.{late}", f"range `{late}` overlaps `{other}`")
 
 
+def _part_span(key: str, an: SongAnalysis | None) -> tuple[float, float] | None:
+    if an is None:
+        return None
+    for sec in an.sections:
+        if sec.label == key:
+            return sec.start, sec.end
+    m = _RANGE.match(key)
+    if m and float(m.group(2)) > float(m.group(1)):
+        return float(m.group(1)), float(m.group(2))
+    return None
+
+
 def _check_part(c: _Ctx, sid: str, key: str, part: Part, an: SongAnalysis | None) -> None:
     base = f"songs.{sid}.parts.{key}"
     if part.look and part.look.color is not None:
@@ -245,7 +318,7 @@ def _check_part(c: _Ctx, sid: str, key: str, part: Part, an: SongAnalysis | None
         if gname not in c.groups:
             c.add("error", where, f"unknown group `{gname}`; rig groups: {', '.join(c.groups) or 'none'}")
             continue
-        _check_layer(c, where, gname, layer, an)
+        _check_layer(c, where, gname, layer, an, _part_span(key, an))
     for i, acc in enumerate(part.accents):
         where = f"{base}.accents[{i}]"
         if acc.effect in c.plan.rules.avoid:
@@ -336,6 +409,12 @@ def validate_plan(
     seen: set[str] = set()
     for song in plan.songs:
         sid = song.id
+        if not _SONG_ID.fullmatch(sid):
+            c.add(
+                "error", f"songs.{sid}",
+                f"song id `{sid}` is not allowed: use only lowercase letters, digits and `-`",
+                "analyze_song prints the id to use (the file name, slugified)",
+            )
         if sid in seen:
             c.add("error", f"songs.{sid}", f"duplicate song id `{sid}`")
         seen.add(sid)

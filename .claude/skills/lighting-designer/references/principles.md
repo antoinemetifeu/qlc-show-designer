@@ -47,11 +47,11 @@ Short rules that make a show look designed rather than generated. Apply them in 
 
 ## 7. Photosensitive safety
 
-- Strobe frequency is capped at 8 Hz by default (`rules.strobe_max_hz`). Flashes between roughly 3 and 20 Hz can trigger seizures in photosensitive people; the plan can never exceed 20 Hz.
-- Raise the cap only if the user asks, and then warn them in their language: risk for photosensitive epilepsy, check venue and organiser rules, announce strobes to the audience (signs, announcement). Use the lowest rate that serves the effect (6-10 Hz is usually plenty). Flashes of 3-8 Hz are allowed by the default cap but sit in the risky band: keep them short and occasional.
+- Strobe frequency is capped at 4 Hz by default (`rules.strobe_max_hz`), in line with the common guidance of about 3-4 flashes per second at most. Flashes between roughly 3 and 20 Hz can trigger seizures in photosensitive people; the plan can never exceed 20 Hz.
+- Raise the cap (up to 20) only if the user explicitly asks, and then warn them in their language: risk for photosensitive epilepsy, check venue and organiser rules, announce strobes to the audience (signs, announcement). Use the lowest rate that serves the effect. Anything above 3-4 Hz sits in the risky band: keep it short and occasional.
 - Prefer short bursts (a few bars on a climax, a drum break) to long continuous strobing. Do not strobe an audience for a whole song.
 - If the user says the audience or venue includes photosensitive people, children, or a venue that forbids strobes, set `rules.avoid: [strobe, flash]` and say so.
-- Only `strobe` is rate-capped by the tools. `flash`, fast `pulse` and fast `chase` follow the tempo and are NOT capped today (170 BPM on `half_beat` is about 5.7 flashes per second, inside the risky band). The tools may later thin fast flashes, but plan them within the cap anyway: keep their rate (BPM/60 on `beat`, twice that on `half_beat`) at or below `strobe_max_hz`, and use `bar`/`downbeat` sync on fast songs.
+- The tools cap `strobe` and also thin `flash`, `pulse`, `chase` and `color_cycle` rates to `strobe_max_hz` (170 BPM on `half_beat` would be about 5.7 flashes per second; it is thinned and a build warning says so). Plan within the cap anyway, the thinning is a safety net, not a design tool: keep their rate (BPM/60 on `beat`, twice that on `half_beat`) at or below `strobe_max_hz`, and use `bar`/`downbeat` sync on fast songs.
 - `rules.avoid: [strobe]` does not stop `flash`: for sensitive audiences use `[strobe, flash]`.
 
 ## 8. Be honest about limits

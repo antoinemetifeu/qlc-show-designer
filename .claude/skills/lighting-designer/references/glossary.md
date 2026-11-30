@@ -16,7 +16,7 @@ Use these plain explanations with the user, in their language. Plan words (in co
 | Pan / tilt | horizontal / vertical rotation of the head | `position` values (degrees) |
 | Beam / spot | a narrow beam or spotlight | moving head, `static` with a `position` |
 | Blinder | a very bright white light that "dazzles" the audience for hits | `flash` on `downbeat`/`kick`, accents |
-| Strobe | very fast flashing | `strobe` (capped at 8 Hz by default); `flash` follows the music and is not capped: keep it within the cap too |
+| Strobe | very fast flashing | `strobe` (capped at 4 Hz by default); `flash`, `pulse`, `chase` and `color_cycle` follow the music and are thinned by the tools to the same cap: plan them within it too |
 | Pixel bar | a bar made of many small LEDs, can run patterns | `chase`, `color_cycle`, `flash` |
 | Chase | lights going on one after another | `chase`, `order` and `background` |
 | Pulse | a light that hits on the beat and fades away | `pulse` with `low`, `decay` |

@@ -33,7 +33,7 @@ Colours accepted everywhere (layers, look, accents, `colors` lists): a palette n
 
 | key | default | notes |
 |---|---|---|
-| `strobe_max_hz` | 8 | Cap for every strobe. Must be above 0 and at most 20 (hard safety limit, errors above). Raise only if the user asks, and warn them. |
+| `strobe_max_hz` | 4 | Cap for every strobe, and for the rate of `flash`, `pulse`, `chase` and `color_cycle` (the tools thin faster ones to it, with a build warning). Must be above 0 and at most 20 (hard safety limit, errors above). 4 Hz is about the 3-4 flashes per second usually advised for photosensitive safety. Raise only if the user explicitly asks, and warn them. |
 | `fallback_bpm` | 100 | Tempo used when a song has no detectable tempo. |
 | `avoid` | `[]` | Effect names never to use, e.g. `[strobe, flash]` for an audience that must not see strobes. Using one anyway is an error. Also applies to accents (`flash`, `blackout`, `color_hit`). `avoid: [strobe]` alone does not stop `flash`. |
 
@@ -92,7 +92,7 @@ Call `list_effects` for the live list. A group that lacks the capability gets an
 | `chase` | light the fixtures of the group one after another | `order` (`left_right`\|`right_left`\|`center_out`\|`out_center`\|`random`, default `left_right`), `division` (1, >0: step length in sync units), `background` (0, 0-100 %: level of the unlit fixtures) | any light; needs 2+ fixtures to be visible |
 | `color_cycle` | step through colours | `colors` (**required**, list of colours), `beats_per_color` (4, >0) | colour mixing (rgb, cmy or colour wheel); fallback `static` |
 | `flash` | short bright hit on each sync point | `length` (0.25 beats, >0) | any light (also strobe-only fixtures) |
-| `strobe` | fast strobing at a fixed rate | `hz` (6, >0; capped by `rules.strobe_max_hz`) | a strobe channel with frequency; fallback `flash` |
+| `strobe` | fast strobing at a fixed rate | `hz` (4, >0; capped by `rules.strobe_max_hz`) | a strobe channel with frequency; fallback `flash` |
 | `sweep` | move the beams along a shape | `shape` (`circle`\|`eight`\|`line`, default `circle`), `amplitude` (30 degrees, 0-180), `bars` (2, >0: duration of one cycle), `center` (named position; defaults to the layer's `position`, else 0/0) | pan/tilt; fallback `chase` |
 | `blackout` | everything off in that group | none | any light |
 
@@ -101,7 +101,7 @@ Notes that save debugging:
 - A strobe-only fixture (a xenon strobe group) never lights as a wash: give it `strobe` or `flash` only. `static`/`pulse` on it stay dark.
 - `chase` on one fixture does nothing visible; use `pulse` instead. `center_out`/`out_center` work from the fixtures' x position in the 3D view.
 - Blinders and strobes are usually white-only (no colour mixing): give them no `color` (a colour on them only warns).
-- Only `strobe` is rate-capped. `flash`, `pulse` and `chase` follow the sync: BPM/60 per second on `beat`, twice on `half_beat`. Keep them at or below `strobe_max_hz` (use `bar`/`downbeat` on fast songs); the tools may later thin fast flashes, but plan within the cap.
+- The tools thin the rate of `flash`, `pulse`, `chase` and `color_cycle` to `strobe_max_hz` (dropping hits, doubling intervals or lengthening steps) and add one build warning per layer, but plan within the cap anyway: these effects follow the sync, BPM/60 per second on `beat`, twice on `half_beat`. Use `bar`/`downbeat` on fast songs; `validate_plan` warns when a layer's expected rate is above the cap.
 - `level`, `intensity` and `look.intensity` are whole numbers. A `look` only sets colour and brightness: it does not aim moving heads (only a layer `position` does).
 - Strobe parameters are never faster than the cap, whatever you write (a warning says so).
 
@@ -112,7 +112,7 @@ What an effect (`pulse`, `flash`, `chase` step length, `color_cycle` steps) foll
 - `bar` or `downbeat`: the first beat of each bar.
 - `kick`: detected kick drum hits (falls back to downbeats, with a warning, when none are detected: electronic or acoustic songs without a clear kick).
 - `onset`: detected note attacks (irregular, follows the music's texture; good for sparse acoustic parts).
-- `free`: like `beat` but without caring about downbeats (use for ambient/arrhythmic material with a fallback tempo).
+- `free`: treated exactly like `beat` by the build (every beat of the part, at the local tempo or the fallback tempo); it has no separate behaviour, so just use `beat`.
 
 ## Accents
 
@@ -150,7 +150,6 @@ palette:
   candle: "#ffb060"
   dusk: "#5a3070"
 rules:
-  strobe_max_hz: 8
   avoid: [strobe, flash]
 songs:
   - id: harbour-lights
@@ -173,7 +172,7 @@ songs:
         look: {color: dusk, intensity: 45}
         groups:
           Face: {effect: static, color: warm_white}
-          Contres: {effect: pulse, color: candle, sync: onset, params: {low: 40, decay: 2}}
+          Contres: {effect: pulse, color: candle, sync: bar, params: {low: 40, decay: 2}}
           Lyres: {effect: static, color: candle, position: singer}
         transition: {type: fade, beats: 4}
       verse_2:
@@ -198,9 +197,9 @@ songs:
 
 Why it works: face and warm colour carry the song, heads stay on the singer and guitarist, movement is limited to slow `bar` pulses on the backlights in the choruses and one tiny slow sweep in the last chorus, strobes and flashes are banned, the ceiling stays at 65 and the song ends on a slow fade-out of the face light.
 
-## Example 2: techno set on the DJ rig (build, strobes, no face light)
+## Example 2: techno set on the DJ rig (build, raised strobe cap, no face light)
 
-Rig groups: Lyres beam, Barres pixel, Uplights, Strobes, Face (unused on purpose). Here the analysis labelled `intro` and `build` correctly but lumped the drop and the outro into one long `part_3`, so the last two parts are written as ranges (parts left unused do not matter, but listed parts must not overlap). Song length: 200 s, about 124 BPM: `half_beat` chase steps are about 4 per second, `kick` flashes about 2 per second, the strobe is 10 Hz, all within `strobe_max_hz: 12`.
+Rig groups: Lyres beam, Barres pixel, Uplights, Strobes, Face (unused on purpose). Here the analysis found only the `intro` (0 to 32 s) and lumped everything after it into one long `part_2`, so the build, the drop and the outro are written as ranges taken from the seconds `analyze_song` printed (parts left unused do not matter, but listed parts must not overlap). Song length: 200 s, about 124 BPM: `half_beat` chase steps are about 4 per second, `kick` flashes about 2 per second, the strobe is 10 Hz, all within `strobe_max_hz: 12` (raised from the default 4 on the user's explicit request, after the warning).
 
 ```yaml
 version: 1
@@ -225,7 +224,7 @@ songs:
         groups:
           Uplights: {effect: fade, color: blue, params: {beats: 32}, intensity: 50}
           Lyres beam: {effect: sweep, color: ice, position: center, sync: bar, params: {shape: line, amplitude: 20, bars: 8}}
-      build:
+      "32.0-95.0":
         level: 60
         look: {color: blue, intensity: 40}
         groups:
@@ -249,4 +248,4 @@ songs:
           Uplights: {effect: fade, color: blue, params: {beats: 16}, intensity: 40}
 ```
 
-Why it works: no face light (the DJ is a silhouette), cold colours only until the drop, the strobes and the audience sweep are saved for it, and the `blackout` accent at the end of `build` makes the drop hit harder. Strobes at 10 Hz need `strobe_max_hz: 12`: ask the user first and warn them.
+Why it works: no face light (the DJ is a silhouette), cold colours only until the drop, the strobes and the audience sweep are saved for it, and the `blackout` accent at the end of the build range makes the drop hit harder. Strobes at 10 Hz need `strobe_max_hz: 12` (the default cap is 4): only on the user's explicit request, after warning them. The `blackout` accent ends the build range.

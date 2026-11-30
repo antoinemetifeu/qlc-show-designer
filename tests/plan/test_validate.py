@@ -349,3 +349,12 @@ def test_strobe_warning_names_both_limits(raw, rock_rig):
     part(raw, "chorus")["groups"]["Strobe"]["params"]["hz"] = 30
     [p] = check(raw, rock_rig)
     assert "capped to 8 Hz" in p.message and "rules.strobe_max_hz" in p.message and "20 Hz" in p.message
+
+
+def test_song_id_must_be_a_slug(raw, rock_rig):
+    for bad in ("../x", "a/b", "Anthem", "my song"):
+        raw["songs"][0]["id"] = bad
+        probs = [p for p in check(raw, rock_rig) if "is not allowed" in p.message]
+        assert probs and probs[0].severity == "error" and "analyze_song" in probs[0].hint, bad
+    raw["songs"][0]["id"] = "ete-120"
+    assert not [p for p in check(raw, rock_rig) if "is not allowed" in p.message]

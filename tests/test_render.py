@@ -6,9 +6,10 @@ from lumiere.plan.schema import Position
 from lumiere.render import BASE_COLORS, look_values, parse_color, scale_intensity
 from lumiere.rig.fixture_def import Capability, ChannelDef, FixtureDef, parse_fixture_def
 from lumiere.rig.model import Fixture
+from real_library import real_library_dir
 
 QXF = Path(__file__).parent / "data" / "qxf"
-LIBRARY = Path("/Applications/QLC+.app/Contents/Resources/Fixtures")
+LIBRARY = real_library_dir() or Path("/nonexistent")
 
 
 def make(kinds, fdef=None, caps=None):
@@ -87,9 +88,9 @@ def test_shutter_open_default_and_strobe():
     s = next(i for i, c in enumerate(fx.channels) if c.kind == "strobe")
     assert look_values(fx, None, 1.0)[s] == 0
     # 1..20 Hz over 11..255: 6 Hz -> 11 + 5/19*244 = 75.2
-    assert look_values(fx, None, 1.0, strobe_hz=6)[s] == 75
+    assert look_values(fx, None, 1.0, strobe_hz=6, max_hz=8)[s] == 75
     # capped by max_hz
-    assert look_values(fx, None, 1.0, strobe_hz=15, max_hz=8)[s] == look_values(fx, None, 1.0, strobe_hz=8)[s]
+    assert look_values(fx, None, 1.0, strobe_hz=15, max_hz=8)[s] == look_values(fx, None, 1.0, strobe_hz=8, max_hz=8)[s]
     # capped at 20 Hz
     assert look_values(fx, None, 1.0, strobe_hz=50, max_hz=100)[s] == 255
 
@@ -98,7 +99,7 @@ def test_shutter_open_by_preset_or_label_else_zero():
     caps = {0: [Capability(0, 20, label="Shutter Open"), Capability(21, 255, preset="StrobeSlowToFast")]}
     fx = make(["strobe"], caps=caps)
     assert look_values(fx, None, 1.0) == {0: 0}
-    assert look_values(fx, None, 1.0, strobe_hz=10, max_hz=20) == {0: round(21 + 0.5 * 234)}
+    assert look_values(fx, None, 1.0, strobe_hz=10, max_hz=20) == {0: 99}  # 21 + 10/30 * 234
     preset = {0: [Capability(0, 9, label="x"), Capability(10, 20, preset="ShutterOpen"), Capability(21, 255, preset="StrobeSlowToFast")]}
     assert look_values(make(["strobe"], caps=preset), None, 1.0) == {0: 10}
 
@@ -128,14 +129,14 @@ def test_no_strobe_label_counts_as_open():
     assert look_values(make(["strobe"], caps=caps), None, 1.0) == {0: 31}
 
 
-def test_strobe_without_ranges_maps_hz_linearly_over_20hz():
+def test_strobe_without_ranges_maps_hz_linearly_over_30hz():
     fx = make(["strobe"])
-    assert look_values(fx, None, 1.0, strobe_hz=10, max_hz=20) == {0: 128}
-    assert look_values(fx, None, 1.0, strobe_hz=50, max_hz=8) == {0: round(8 / 20 * 255)}
-    assert look_values(fx, None, 1.0, strobe_hz=50, max_hz=100) == {0: 255}
+    assert look_values(fx, None, 1.0, strobe_hz=10, max_hz=20) == {0: 85}
+    assert look_values(fx, None, 1.0, strobe_hz=50, max_hz=8) == {0: 68}
+    assert look_values(fx, None, 1.0, strobe_hz=50, max_hz=100) == {0: 170}  # 20 Hz ceiling over a 30 Hz span
 
 
-@pytest.mark.skipif(not LIBRARY.is_dir(), reason="QLC+ is not installed in /Applications")
+@pytest.mark.skipif(not LIBRARY.is_dir(), reason="real fixture library unavailable")
 def test_library_scan_ordinary_look_never_strobes():
     bad = []
     for path in sorted(LIBRARY.rglob("*.qxf")):
@@ -198,3 +199,54 @@ def test_rock_rig_spot(rock_rig):
     out = look_values(spot, parse_color("red", {}), 1.0, Position(pan=0, tilt=0), strobe_hz=6)
     assert all(0 <= v <= 255 for v in out.values())
     assert out
+
+
+def _hz_channel(*ranges):
+    caps = [Capability(0, 4, preset="ShutterOpen", label="Open")]
+    for lo, hi, a, b in ranges:
+        caps.append(Capability(lo, hi, preset="StrobeFreqRange", res1=str(a), res2=str(b)))
+    return make(["strobe"], caps={0: caps})
+
+
+def _rate(lo, hi, a, b, value):
+    """Real rate (Hz) of a DMX value inside the range lo..hi mapping a..b."""
+    return a + (value - lo) / (hi - lo) * (b - a)
+
+
+def test_strobe_ascending_range_never_faster_than_request():
+    fx = _hz_channel((5, 255, 1, 20))
+    for hz in (1, 3, 6, 9.5, 14, 20):
+        v = look_values(fx, None, 1.0, strobe_hz=hz, max_hz=20)[0]
+        assert _rate(5, 255, 1, 20, v) <= hz + 1e-9
+        assert _rate(5, 255, 1, 20, v) > hz - 0.2
+
+
+def test_strobe_descending_range_is_interpolated_in_its_real_direction():
+    # Martin MAC 301 Wash: DMX 90..100 runs 30 -> 10 Hz
+    fx = _hz_channel((90, 100, 30, 10))
+    v = look_values(fx, None, 1.0, strobe_hz=20, max_hz=20)[0]
+    assert v == 95  # 20 Hz is the middle
+    v = look_values(fx, None, 1.0, strobe_hz=12, max_hz=20)[0]
+    assert _rate(90, 100, 30, 10, v) <= 12
+    # Showtec Dominator: 30 -> 0 Hz over 6..255
+    fx = _hz_channel((6, 255, 30, 0))
+    for hz in (1, 6, 12, 20):
+        v = look_values(fx, None, 1.0, strobe_hz=hz, max_hz=20)[0]
+        assert 6 <= v <= 255
+        assert _rate(6, 255, 30, 0, v) <= hz + 1e-9
+
+
+def test_strobe_request_below_every_range_gives_the_open_value():
+    fx = _hz_channel((90, 100, 30, 10))
+    assert look_values(fx, None, 1.0, strobe_hz=6, max_hz=20)[0] == 0  # open, not 30 Hz
+    fx = _hz_channel((10, 255, 8, 20))
+    assert look_values(fx, None, 1.0, strobe_hz=3, max_hz=20)[0] == 0
+
+
+def test_strobe_picks_the_range_containing_the_request():
+    fx = _hz_channel((10, 100, 1, 5), (101, 200, 6, 20))
+    v = look_values(fx, None, 1.0, strobe_hz=10, max_hz=20)[0]
+    assert 101 <= v <= 200
+    assert _rate(101, 200, 6, 20, v) <= 10
+    v = look_values(fx, None, 1.0, strobe_hz=5.5, max_hz=20)[0]
+    assert 10 <= v <= 100  # between the ranges: the slower one's fast end

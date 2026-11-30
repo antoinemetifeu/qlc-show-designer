@@ -114,7 +114,7 @@ def test_cache_write_failure_keeps_analysis(click120, tmp_path, monkeypatch):
 def test_cache_key_is_versioned(click120, tmp_path):
     from lumiere.audio.analysis import ANALYSIS_VERSION
 
-    assert ANALYSIS_VERSION == 3
+    assert ANALYSIS_VERSION == 4
     analyze_song(click120, cache_dir=tmp_path / "cache", use_allin1=False)
     names = [p.name for p in (tmp_path / "cache").iterdir()]
     assert len(names) == 1 and names[0].endswith(f"-v{ANALYSIS_VERSION}-librosa.json")
@@ -231,3 +231,37 @@ def test_split():
 def test_unknown_part_lists_available():
     with pytest.raises(ValueError, match=r"nope.*intro, verse, chorus"):
         apply_corrections(_song(), [Correction(action="rename", part="nope", name="a")])
+
+
+def test_kicks_robust_to_one_loud_kick(kick_one_loud):
+    a = analyze_song(kick_one_loud, use_allin1=False)
+    assert len(a.kicks) == pytest.approx(len(a.beats) / 2, rel=0.25)
+
+
+def test_kicks_found_in_quiet_and_loud_halves(kick_quiet_then_loud):
+    a = analyze_song(kick_quiet_then_loud, use_allin1=False)
+    assert sum(k < 15 for k in a.kicks) >= 4
+    assert sum(k >= 15 for k in a.kicks) >= 4
+    assert len(a.kicks) == pytest.approx(len(a.beats) / 2, rel=0.35)
+
+
+def test_kicks_found_when_second_half_is_6db_down(kick_loud_then_quiet):
+    a = analyze_song(kick_loud_then_quiet, use_allin1=False)
+    assert sum(k < 15 for k in a.kicks) >= 4
+    assert sum(k >= 15 for k in a.kicks) >= 4
+    assert len(a.kicks) == pytest.approx(len(a.beats) / 2, rel=0.35)
+
+
+def test_kicks_empty_without_beats(pad10s):
+    assert analyze_song(pad10s, use_allin1=False).kicks == []
+
+
+def test_kicks_on_real_music():
+    import librosa
+
+    try:
+        path = librosa.example("fishin")
+    except Exception as exc:  # noqa: BLE001 - offline: pooch cannot download
+        pytest.skip(f"librosa example track unavailable (offline?): {exc}")
+    a = analyze_song(path, use_allin1=False)
+    assert 0.25 * len(a.beats) <= len(a.kicks) <= 1.1 * len(a.beats)

@@ -5,12 +5,13 @@ from typing import Literal
 
 import librosa
 import numpy as np
+from scipy.ndimage import maximum_filter1d, uniform_filter1d
 from pydantic import BaseModel
 
 from lumiere.audio import cache, structure
 from lumiere.audio.structure import Section
 
-ANALYSIS_VERSION = 3
+ANALYSIS_VERSION = 4
 """Bump when the analysis output changes: it is part of the cache key."""
 
 SR = 22050
@@ -64,23 +65,36 @@ def _fit_sections(sections: list[Section], duration: float) -> list[Section]:
     return out
 
 
-def _detect_kicks(y: np.ndarray) -> list[float]:
-    """Onsets of the low band (mel spectrogram capped at 150 Hz).
+_KICK_WINDOW = 170  # frames (hop 512 at 22050 Hz): about 4 s
+KICK_BEAT_TOLERANCE = 0.07
+"""Seconds: a low-band onset counts as a kick only this close to a detected beat."""
 
-    A long FFT resolves the low bands; the peak-picking threshold is relative to
-    the strongest low-band onset so hi-hat leakage into the low mels is ignored.
+
+def _detect_kicks(y: np.ndarray, beat_times: np.ndarray) -> list[float]:
+    """Low-band onsets (mel spectrogram capped at 150 Hz) that fall on a beat.
+
+    The envelope is scaled by its local maximum (about 4 s window, floored at 5% of
+    the 99th percentile so near-silence is not amplified): one loud hit or a quiet
+    passage does not set the scale for the whole song. Keeping only onsets within
+    KICK_BEAT_TOLERANCE of a beat rejects hi-hat and bass leakage. No beats, no kicks.
     """
+    if len(beat_times) == 0:
+        return []
     try:
         env = librosa.onset.onset_strength(y=y, sr=SR, n_fft=4096, n_mels=8, fmax=150)
-        peak = float(env.max()) if env.size else 0.0
-        if peak <= 0:
+        scale = float(np.percentile(env, 99)) if env.size else 0.0
+        if scale <= 0:
             return []
+        local = uniform_filter1d(maximum_filter1d(env, _KICK_WINDOW), _KICK_WINDOW // 2)
         times = librosa.onset.onset_detect(
-            onset_envelope=env / peak, sr=SR, units="time", backtrack=False, delta=0.25
+            onset_envelope=env / np.maximum(local, 0.05 * scale),
+            sr=SR, units="time", backtrack=False, delta=0.3, normalize=False,
         )
-    except Exception:  # noqa: BLE001 - too short / degenerate audio: no kicks
-        return []
-    return [float(t) for t in times]
+    except (librosa.util.exceptions.ParameterError, ValueError):
+        return []  # too short / degenerate audio: no kicks
+    return [
+        float(t) for t in times if np.abs(beat_times - t).min() <= KICK_BEAT_TOLERANCE
+    ]
 
 
 def _compute(path: Path, use_allin1: bool) -> SongAnalysis:
@@ -118,7 +132,7 @@ def _compute(path: Path, use_allin1: bool) -> SongAnalysis:
 
     onsets = librosa.onset.onset_detect(y=y, sr=SR, units="time")
 
-    kicks = _detect_kicks(y)
+    kicks = _detect_kicks(y, beat_times)
 
     downbeats = [float(t) for t in beat_times[::4]]
     sections = None

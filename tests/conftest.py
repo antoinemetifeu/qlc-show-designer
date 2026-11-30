@@ -110,9 +110,11 @@ def pad10s(tmp_path: Path) -> Path:
     return target
 
 
-@pytest.fixture
-def kick_and_hat(tmp_path: Path) -> Path:
-    """30 s at 120 BPM: 60 Hz kick on beats 1 and 3 of each bar, 8 kHz hat on every beat."""
+def _kick_track(path: Path, gain=lambda beat: 1.0) -> Path:
+    """30 s at 120 BPM: 60 Hz kick on beats 1 and 3 of each bar, 8 kHz hat on every beat.
+
+    gain(beat_index) scales kick and hat of that beat.
+    """
     n = 30 * SR
     y = np.zeros(n, dtype=np.float32)
     rng = np.random.default_rng(1)
@@ -124,15 +126,38 @@ def kick_and_hat(tmp_path: Path) -> Path:
     hat = 0.3 * np.sin(2 * np.pi * 8000 * ht) * rng.uniform(0.5, 1, hl) * np.exp(-ht / 0.008)
     for k in range(60):
         start = int(k * 0.5 * SR)
+        g = gain(k)
         if k % 4 in (0, 2):
             seg = kick[: n - start]
-            y[start : start + len(seg)] += seg
+            y[start : start + len(seg)] += g * seg
         seg = hat[: n - start]
-        y[start : start + len(seg)] += seg
-    target = tmp_path / "Mes morceaux" / "Été kick.wav"
-    target.parent.mkdir()
-    sf.write(target, y, SR)
-    return target
+        y[start : start + len(seg)] += g * seg
+    path.parent.mkdir()
+    sf.write(path, y, SR)
+    return path
+
+
+@pytest.fixture
+def kick_and_hat(tmp_path: Path) -> Path:
+    return _kick_track(tmp_path / "Mes morceaux" / "Été kick.wav")
+
+
+@pytest.fixture
+def kick_one_loud(tmp_path: Path) -> Path:
+    """Same pattern, but one kick (beat 20) at 3x amplitude."""
+    return _kick_track(tmp_path / "Mes morceaux" / "Été loud.wav", lambda k: 3.0 if k == 20 else 1.0)
+
+
+@pytest.fixture
+def kick_quiet_then_loud(tmp_path: Path) -> Path:
+    """First 15 s at -6 dB, then full level (the beat tracker drops anything quieter)."""
+    return _kick_track(tmp_path / "Mes morceaux" / "Été quiet.wav", lambda k: 0.5 if k < 30 else 1.0)
+
+
+@pytest.fixture
+def kick_loud_then_quiet(tmp_path: Path) -> Path:
+    """First 15 s at full level, then -6 dB (the beat tracker drops anything quieter)."""
+    return _kick_track(tmp_path / "Mes morceaux" / "Été fade.wav", lambda k: 1.0 if k < 30 else 0.5)
 
 
 @pytest.fixture

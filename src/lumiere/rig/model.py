@@ -1,4 +1,4 @@
-"""Modèle du kit : projecteurs, capacités et groupes d'un projet QLC+ (.qxw)."""
+"""Rig model: fixtures, capabilities and groups of a QLC+ project (.qxw)."""
 
 from __future__ import annotations
 
@@ -90,15 +90,15 @@ def _add_fixture(rig: RigModel, el: ET.Element, library: FixtureLibrary) -> None
     name = child_text(el, "Name") or f"{manufacturer} {model}".strip()
     label = f"{manufacturer} {model}".strip()
     channels: list[ChannelDef] = []
-    caps = {"inconnu"}
+    caps = {"unknown"}
     fdef = library.find(manufacturer, model)
     if fdef is None:
         rig.warnings.append(
-            f"définition introuvable pour {label} (projecteur {fid} « {name} ») : capacités inconnues"
+            f"definition not found for {label} (fixture {fid} \"{name}\"): capabilities unknown"
         )
     elif mode not in fdef.modes:
         rig.warnings.append(
-            f"mode « {mode} » introuvable pour {label} (projecteur {fid} « {name} ») : capacités inconnues"
+            f"mode \"{mode}\" not found for {label} (fixture {fid} \"{name}\"): capabilities unknown"
         )
     else:
         channels = fdef.modes[mode]
@@ -106,8 +106,8 @@ def _add_fixture(rig: RigModel, el: ET.Element, library: FixtureLibrary) -> None
         declared = _int(child_text(el, "Channels"), len(channels))
         if declared != len(channels):
             rig.warnings.append(
-                f"projecteur {fid} « {name} » : {declared} canaux dans le projet, "
-                f"{len(channels)} dans la définition"
+                f"fixture {fid} \"{name}\": {declared} channels in the project, "
+                f"{len(channels)} in the definition"
             )
     rig.fixtures[fid] = Fixture(
         id=fid,
@@ -123,20 +123,20 @@ def _add_fixture(rig: RigModel, el: ET.Element, library: FixtureLibrary) -> None
 
 
 def summarize_rig(rig: RigModel) -> str:
-    lines = [f"Kit : {len(rig.fixtures)} projecteur(s), {len(rig.groups)} groupe(s)."]
+    lines = [f"Rig: {len(rig.fixtures)} fixture(s), {len(rig.groups)} group(s)."]
     if rig.groups:
-        lines.append("Groupes :")
+        lines.append("Groups:")
         for g in rig.groups:
             ids = ", ".join(str(i) for i in g.fixture_ids)
-            lines.append(f"- {g.name} (id {g.id}) : projecteurs {ids}")
-    lines.append("Projecteurs :")
+            lines.append(f"- {g.name} (id {g.id}): fixtures {ids}")
+    lines.append("Fixtures:")
     for f in sorted(rig.fixtures.values(), key=lambda f: f.id):
         caps = ", ".join(sorted(f.capabilities))
         lines.append(
             f"- #{f.id} {f.name} — {f.manufacturer} {f.model} ({f.mode}), "
-            f"univers {f.universe + 1} adresse {f.address + 1} : {caps}"
+            f"universe {f.universe + 1} address {f.address + 1}: {caps}"
         )
     if rig.warnings:
-        lines.append("Avertissements :")
+        lines.append("Warnings:")
         lines.extend(f"- {w}" for w in rig.warnings)
     return "\n".join(lines)

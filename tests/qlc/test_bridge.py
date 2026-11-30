@@ -28,11 +28,11 @@ async def test_load_project_timeout(fake_qlc):
 
 
 async def test_functions_roundtrip(fake_qlc):
-    fake_qlc.functions = {3: "IA/Démo/Show", 7: "Rouge|Bleu"}
+    fake_qlc.functions = {3: "AI/Demo/Show", 7: "Red|Blue"}
     b = QlcBridge(port=fake_qlc.port)
     assert await b.list_functions() == [
-        FunctionInfo(3, "IA/Démo/Show"),
-        FunctionInfo(7, "Rouge|Bleu"),
+        FunctionInfo(3, "AI/Demo/Show"),
+        FunctionInfo(7, "Red|Blue"),
     ]
     await b.set_function_running(3, True)
     assert await b.get_function_status(3) == "Running"
@@ -56,6 +56,14 @@ def test_parse_functions_edge_cases():
 async def test_unavailable():
     with pytest.raises(QlcUnavailable, match="-w"):
         await QlcBridge(port=1).list_functions()
+
+
+async def test_unavailable_exact_message():
+    with pytest.raises(QlcUnavailable) as e:
+        await QlcBridge(port=1).list_functions()
+    assert str(e.value) == (
+        "QLC+ is not answering on 127.0.0.1:1. Start QLC+ with the -w option (web access enabled)."
+    )
 
 
 async def test_unavailable_load_project():

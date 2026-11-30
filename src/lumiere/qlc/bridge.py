@@ -1,4 +1,4 @@
-"""Pont vers l'interface web de QLC+ 5 (WebSocket /qlcplusWS et POST /loadProject)."""
+"""Bridge to the QLC+ 5 web interface (WebSocket /qlcplusWS and POST /loadProject)."""
 
 import asyncio
 import os
@@ -12,7 +12,7 @@ _POLL_INTERVAL = 0.25
 
 
 class QlcUnavailable(Exception):
-    """QLC+ est injoignable (non lancé, lancé sans -w, port occupé par autre chose)."""
+    """QLC+ is unreachable (not running, started without -w, or port used by something else)."""
 
 
 @dataclass(frozen=True)
@@ -22,10 +22,10 @@ class FunctionInfo:
 
 
 def parse_functions(tokens: list[str]) -> list[FunctionInfo]:
-    """Découpe `id|nom|id|nom…` en tolérant les `|` dans les noms.
+    """Split `id|name|id|name...` while tolerating `|` inside names.
 
-    Une paire ne démarre que sur un jeton entièrement numérique suivi d'un nom ;
-    tout autre jeton est rattaché au nom précédent.
+    A pair only starts on a fully numeric token followed by a name;
+    any other token is attached to the previous name.
     """
     if tokens and tokens[-1] == "":
         tokens = tokens[:-1]
@@ -34,15 +34,15 @@ def parse_functions(tokens: list[str]) -> list[FunctionInfo]:
     while i < len(tokens):
         tok = tokens[i]
         if not (tok.isascii() and tok.isdigit()) or i + 1 >= len(tokens):
-            if result:  # jeton orphelin : fait partie du nom précédent
+            if result:  # orphan token: part of the previous name
                 last = result.pop()
                 result.append(FunctionInfo(last.id, f"{last.name}|{tok}"))
             i += 1
             continue
         name = tokens[i + 1]
         i += 2
-        # Les jetons suivants appartiennent au nom tant qu'ils ne forment pas
-        # un début de paire (numérique suivi d'un autre jeton).
+        # Following tokens belong to the name as long as they do not form
+        # the start of a pair (numeric followed by another token).
         while i < len(tokens) and not (
             tokens[i].isascii() and tokens[i].isdigit() and i + 1 < len(tokens)
         ):
@@ -67,12 +67,12 @@ class QlcBridge:
 
     def _unavailable(self) -> QlcUnavailable:
         return QlcUnavailable(
-            f"QLC+ ne répond pas sur {self.host}:{self.port}. "
-            "Lance QLC+ avec l'option -w (interface web activée)."
+            f"QLC+ is not answering on {self.host}:{self.port}. "
+            "Start QLC+ with the -w option (web access enabled)."
         )
 
     async def _command(self, cmd: str, *args: object, reply: bool = True) -> list[str]:
-        """Envoie `QLC+API|cmd|args…` et renvoie les valeurs de la réponse."""
+        """Send `QLC+API|cmd|args...` and return the values of the reply."""
         message = "|".join(["QLC+API", cmd, *(str(a) for a in args)])
         prefix = f"QLC+API|{cmd}"
         try:
@@ -91,7 +91,7 @@ class QlcBridge:
                             return []
                         if text.startswith(prefix + "|"):
                             return text[len(prefix) + 1 :].split("|")
-                        # diffusion non sollicitée : ignorée
+                        # unsolicited broadcast: ignored
                     raise self._unavailable()
         except (OSError, TimeoutError, InvalidHandshake, WebSocketException) as exc:
             raise self._unavailable() from exc
@@ -117,12 +117,12 @@ class QlcBridge:
             raise self._unavailable() from exc
         try:
             async with asyncio.timeout(wait):
-                # /loadProject répond tout de suite ; le chargement est asynchrone.
+                # /loadProject answers immediately; loading is asynchronous.
                 while not await self._is_loaded():
                     await asyncio.sleep(_POLL_INTERVAL)
         except TimeoutError:
             raise TimeoutError(
-                f"QLC+ n'a pas fini de charger le projet après {wait:g} s."
+                f"QLC+ did not finish loading the project after {wait:g} s."
             ) from None
 
     async def list_functions(self) -> list[FunctionInfo]:

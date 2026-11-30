@@ -1,4 +1,4 @@
-"""Serveur MCP « lumiere » (stdio) : kit, analyse, démo J0 et pilotage de QLC+."""
+"""MCP server "lumiere" (stdio): rig, song analysis, demo and QLC+ control."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pathlib import Path
 import soundfile as sf
 from mcp.server.mcpserver import MCPServer
 
+from lumiere import GENERATED_PREFIX
 from lumiere.audio import analysis as audio_analysis
 from lumiere.qlc.bridge import FunctionInfo, QlcBridge, QlcUnavailable
 from lumiere.qlc.functions import (
@@ -29,19 +30,26 @@ from lumiere.rig.model import RigModel, build_rig, summarize_rig
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
-mcp = MCPServer("lumiere")
+INSTRUCTIONS = (
+    "lumiere lets you design light shows in QLC+ 5: read the rig of a QLC+ project, analyze a song "
+    "(tempo, beats, parts, energy), generate scenes, shows and virtual-console pages into a project, "
+    "load it into a running QLC+ and play it. "
+    "Answer the user in their own language; tool output is in English — translate and explain it."
+)
 
-DEMO_PATH = "IA/Démo"
-DEMO_NAME = "Démo"
-VC_TITLE = "IA – Démo"
+mcp = MCPServer("lumiere", instructions=INSTRUCTIONS)
 
-# (nom, rouge, vert, bleu, blanc)
+DEMO_NAME = "Demo"
+DEMO_PATH = f"{GENERATED_PREFIX}{DEMO_NAME}"
+VC_TITLE = "AI – Demo"
+
+# (name, red, green, blue, white)
 PALETTE = [
-    ("rouge", 255, 0, 0, 0),
-    ("bleu", 0, 0, 255, 0),
-    ("ambre", 255, 120, 0, 0),
-    ("blanc", 255, 255, 255, 255),
-    ("vert", 0, 255, 0, 0),
+    ("red", 255, 0, 0, 0),
+    ("blue", 0, 0, 255, 0),
+    ("amber", 255, 120, 0, 0),
+    ("white", 255, 255, 255, 255),
+    ("green", 0, 255, 0, 0),
     ("magenta", 255, 0, 255, 0),
 ]
 
@@ -52,7 +60,7 @@ def _audio_formats() -> str:
 
 
 def _safe(fn):
-    """Transforme toute erreur en phrase française : jamais de traceback vers Claude."""
+    """Turn any error into an English sentence: never a traceback to Claude."""
 
     @functools.wraps(fn)
     async def wrapper(*args, **kwargs) -> str:
@@ -61,15 +69,15 @@ def _safe(fn):
         except (QlcUnavailable, TimeoutError) as exc:
             return str(exc)
         except sf.LibsndfileError:
-            return f"Format audio non pris en charge. Formats acceptés : {_audio_formats()}."
+            return f"Unsupported audio format. Supported: {_audio_formats()}"
         except FileNotFoundError as exc:
-            return f"Fichier introuvable : {exc.filename or exc}"
+            return f"File not found: {exc.filename or exc}"
         except ET.ParseError as exc:
-            return f"Le fichier projet n'est pas un XML valide ({exc})."
+            return f"Cannot read the QLC+ project (invalid XML): {exc}"
         except OSError as exc:
-            return f"Fichier illisible : {exc.filename or ''} ({exc.strerror or exc})".replace(" ()", "")
-        except Exception as exc:  # noqa: BLE001 - frontière de l'outil
-            return f"Erreur inattendue : {type(exc).__name__}: {exc}"
+            return f"Cannot read file: {exc.filename or ''} ({exc.strerror or exc})".replace(" ()", "")
+        except Exception as exc:  # noqa: BLE001 - tool boundary
+            return f"Unexpected error: {type(exc).__name__}: {exc}"
 
     return wrapper
 
@@ -84,14 +92,14 @@ def _clean(text: str) -> str:
 
 @_tool
 async def read_rig(project_path: str) -> str:
-    """Décrit le kit d'un projet QLC+ (.qxw) : projecteurs, capacités, groupes."""
+    """Describe the rig of a QLC+ project (.qxw): fixtures, capabilities and groups."""
     rig = build_rig(Path(project_path), FixtureLibrary())
     return summarize_rig(rig)
 
 
 @_tool
 async def analyze_song(audio_path: str) -> str:
-    """Analyse un morceau (tempo, temps, parties, énergie) et en donne un résumé."""
+    """Analyze a song (tempo, beats, parts, energy) and return a summary."""
     result = await asyncio.to_thread(audio_analysis.analyze_song, Path(audio_path))
     return audio_analysis.summarize_analysis(result)
 
@@ -115,13 +123,13 @@ def _color_values(rig: RigModel, fixture_ids: list[int], color) -> dict[tuple[in
 
 @_tool
 async def build_demo(project_path: str, audio_path: str) -> str:
-    """Construit la démo J0 dans le projet : scènes, Show « IA/Démo » calé sur le morceau, page de console."""
+    """Build the demo in the project: scenes, a Show "AI/Demo" synced to the song, a console page."""
     project = Path(project_path)
     audio = Path(audio_path)
     if not project.is_file():
-        return f"Projet introuvable : {project_path}"
+        return f"Project not found: {project_path}"
     if not audio.is_file():
-        return f"Fichier audio introuvable : {audio_path}"
+        return f"Audio file not found: {audio_path}"
 
     ws = Workspace.load(project)
     previous = ws.generated_ids()
@@ -131,7 +139,7 @@ async def build_demo(project_path: str, audio_path: str) -> str:
     song = await asyncio.to_thread(audio_analysis.analyze_song, audio)
 
     targets: list[tuple[str, list[int]]] = [
-        (g.name or f"Groupe {g.id}", g.fixture_ids) for g in rig.groups if g.fixture_ids
+        (g.name or f"Group {g.id}", g.fixture_ids) for g in rig.groups if g.fixture_ids
     ]
     if not targets:
         targets = [(f.name, [f.id]) for f in sorted(rig.fixtures.values(), key=lambda f: f.id)]
@@ -147,14 +155,14 @@ async def build_demo(project_path: str, audio_path: str) -> str:
         scene_ids.append(add_scene(ws, label, DEMO_PATH, values, function_id=previous.pop((DEMO_PATH, label), None)))
         scene_names.append(label)
     if not scene_ids:
-        return "Aucun projecteur pilotable trouvé dans le projet : rien n'a été généré."
+        return "No controllable fixture found in the project: nothing was generated."
 
     audio_id = add_audio(
         ws, _clean(audio.stem), DEMO_PATH, audio,
         function_id=previous.pop((DEMO_PATH, _clean(audio.stem)), None),
     )
     audio_ms = round(song.duration * 1000)
-    light = ShowTrack("Lumière")
+    light = ShowTrack("Light")
     for i, section in enumerate(song.sections):
         start = round(section.start * 1000)
         light.items.append(
@@ -170,46 +178,45 @@ async def build_demo(project_path: str, audio_path: str) -> str:
     backup = ws.save(project, backup=True)
 
     return (
-        f"Démo générée dans {project.name} sous {DEMO_PATH} : {len(scene_ids)} scène(s), "
-        f"{len(song.sections)} partie(s), Show « {DEMO_NAME} » de {show_end / 1000:.1f} s "
-        f"(lance « {DEMO_PATH}/{DEMO_NAME} »), page de console « {VC_TITLE} ».\n"
-        f"Sauvegarde de l'ancien projet : {backup if backup else 'aucune'}.\n"
-        "Si tu avais des modifications non enregistrées dans QLC+, elles seront perdues au prochain "
-        "chargement : enregistre-les avant de lancer load_in_qlc."
+        f"Demo generated in {project.name} under {DEMO_PATH}: {len(scene_ids)} scene(s), "
+        f"{len(song.sections)} part(s), Show \"{DEMO_NAME}\" of {show_end / 1000:.1f} s "
+        f"(play \"{DEMO_PATH}/{DEMO_NAME}\"), console page \"{VC_TITLE}\".\n"
+        f"Backup of the previous project: {backup if backup else 'none'}.\n"
+        "If QLC+ has unsaved changes, they will be lost on the next load: "
+        "save them before running load_in_qlc."
     )
 
 
 @_tool
 async def load_in_qlc(project_path: str) -> str:
-    """Charge le projet dans QLC+ en marche (interface web activée avec -w)."""
+    """Load the project into a running QLC+ (web access enabled with -w)."""
     xml = Path(project_path).read_bytes()
     bridge = QlcBridge.from_env()
     await bridge.load_project(xml)
     count = len(await bridge.list_functions())
-    plural = "fonction" if count == 1 else "fonctions"
+    plural = "function" if count == 1 else "functions"
     return (
-        f"Projet chargé dans QLC+ ({count} {plural}).\n"
-        "QLC+ garde le nom du fichier ouvert au lancement : n'enregistre pas avec ⌘S sauf si c'est "
-        "ce même projet ; sinon relance QLC+ avec -o <projet> -w."
+        f"Project loaded into QLC+ ({count} {plural}). "
+        "Warning: QLC+ keeps the file name it was started with — do not save with Cmd+S unless it "
+        "is this same project; otherwise restart QLC+ with -o <project> -w."
     )
 
 
 @_tool
 async def list_qlc_functions() -> str:
-    """Liste les fonctions du projet actuellement chargé dans QLC+."""
+    """List the functions of the project currently loaded in QLC+."""
     functions = await QlcBridge.from_env().list_functions()
     if not functions:
-        return "Aucune fonction dans le projet chargé."
-    return "\n".join(f"- {f.id} : {f.name}" for f in functions)
+        return "No function in the loaded project."
+    return "\n".join(f"- {f.id}: {f.name}" for f in functions)
 
 
 def _resolve(functions: list[FunctionInfo], query: str) -> FunctionInfo | str:
-    """Résout une fonction par nom exact.
+    """Resolve a function by exact name.
 
-    QLC+ (getFunctionsList) ne renvoie que le nom nu, sans chemin : on essaie donc
-    la requête telle quelle, puis son dernier segment (« IA/Démo/Démo » -> « Démo »),
-    puis un identifiant numérique. Si plusieurs fonctions portent ce nom, on refuse
-    de deviner et on liste les identifiants à utiliser.
+    QLC+ (getFunctionsList) only returns the bare name, without the path: so we try
+    the query as is, then its last segment ("AI/Demo/Demo" -> "Demo"), then a numeric
+    id. If several functions share that name, we refuse to guess and list the ids to use.
     """
     query = query.strip()
     candidates = [query, query.rsplit("/", 1)[-1]]
@@ -219,12 +226,12 @@ def _resolve(functions: list[FunctionInfo], query: str) -> FunctionInfo | str:
             return matches[0]
         if len(matches) > 1:
             ids = ", ".join(str(f.id) for f in matches)
-            return f"Plusieurs fonctions s'appellent « {cand} » (identifiants {ids}) : passe son numéro (ex. play(\"{matches[0].id}\"))."
+            return f"Several functions are named \"{cand}\" (ids {ids}): pass its id instead (e.g. play(\"{matches[0].id}\"))."
     if query.isdigit():
         matches = [f for f in functions if f.id == int(query)]
         if matches:
             return matches[0]
-    return f"Aucune fonction nommée « {query} » dans QLC+. Utilise list_qlc_functions pour voir les noms."
+    return f"No function named \"{query}\" in QLC+. Use list_qlc_functions to see the names."
 
 
 async def _set_running(function_name: str, running: bool) -> str:
@@ -233,18 +240,18 @@ async def _set_running(function_name: str, running: bool) -> str:
     if isinstance(found, str):
         return found
     await bridge.set_function_running(found.id, running)
-    return f"Fonction « {found.name} » {'lancée' if running else 'arrêtée'}."
+    return f"Function \"{found.name}\" {'started' if running else 'stopped'}."
 
 
 @_tool
 async def play(function_name: str) -> str:
-    """Lance une fonction QLC+ par son nom (ex. « IA/Démo/Démo » ou « Démo »)."""
+    """Start a QLC+ function by name (e.g. "AI/Demo/Demo" or "Demo"), or by numeric id."""
     return await _set_running(function_name, True)
 
 
 @_tool
 async def stop(function_name: str) -> str:
-    """Arrête une fonction QLC+ par son nom."""
+    """Stop a QLC+ function by name (or numeric id)."""
     return await _set_running(function_name, False)
 
 

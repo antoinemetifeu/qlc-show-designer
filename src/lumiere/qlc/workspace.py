@@ -7,6 +7,8 @@ import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
 
+from lumiere import GENERATED_PREFIX
+
 NS = "http://www.qlcplus.org/Workspace"
 ET.register_namespace("", NS)
 
@@ -68,7 +70,7 @@ class Workspace:
                 return
         engine.append(func)
 
-    def generated_ids(self, prefix: str = "IA/") -> dict[tuple[str, str], int]:
+    def generated_ids(self, prefix: str = GENERATED_PREFIX) -> dict[tuple[str, str], int]:
         """(Path, Name) -> ID of the generated functions (first one wins on duplicates)."""
         out: dict[tuple[str, str], int] = {}
         for f in self._function_elements():
@@ -77,7 +79,11 @@ class Workspace:
                 out.setdefault((path, f.get("Name", "")), int(f.get("ID", "-1")))
         return out
 
-    def remove_generated(self, prefix: str = "IA/", vc_titles: tuple[str, ...] = ("IA", "IA – Démo")) -> int:
+    def remove_generated(
+        self,
+        prefix: str = GENERATED_PREFIX,
+        vc_titles: tuple[str, ...] = ("AI", "AI – Demo"),
+    ) -> int:
         """Remove generated functions and the VC buttons pointing at them *on generated pages*.
 
         Buttons on the user's own pages are left alone (they keep pointing at the same ID when

@@ -10,6 +10,9 @@ from pydantic import BaseModel
 from lumiere.audio import cache, structure
 from lumiere.audio.structure import Section
 
+ANALYSIS_VERSION = 2
+"""Bump when the analysis output changes: it is part of the cache key."""
+
 SR = 22050
 MIN_DURATION = 5.0
 
@@ -27,7 +30,7 @@ class SongAnalysis(BaseModel):
 
 
 def _single_section(duration: float) -> list[Section]:
-    return [Section(label="partie_1", start=0.0, end=duration)]
+    return [Section(label="part_1", start=0.0, end=duration)]
 
 
 def _librosa_sections(
@@ -43,7 +46,7 @@ def _librosa_sections(
     times = sorted({float(starts[min(b, len(starts) - 1)]) for b in bounds} - {0.0})
     edges = [0.0] + [t for t in times if 0.0 < t < duration] + [duration]
     return [
-        Section(label=f"partie_{i + 1}", start=a, end=b)
+        Section(label=f"part_{i + 1}", start=a, end=b)
         for i, (a, b) in enumerate(zip(edges, edges[1:]))
     ]
 
@@ -122,7 +125,7 @@ def analyze_song(
 ) -> SongAnalysis:
     path = Path(path)
     cache_dir = cache_dir if cache_dir is not None else cache.DEFAULT_CACHE_DIR
-    sha = cache.file_sha256(path)
+    sha = f"{cache.file_sha256(path)}-v{ANALYSIS_VERSION}"
     # Entries under the plain key are always All-In-One results; librosa-only
     # results (requested or fallback) live under "-librosa" so that a later
     # All-In-One success is never masked by a stale fallback.
@@ -154,12 +157,12 @@ def _mmss(t: float) -> str:
 
 
 def summarize_analysis(a: SongAnalysis) -> str:
-    lines = [f"Tempo : {a.tempo:.0f} BPM, durée {_mmss(a.duration)}, {len(a.beats)} temps."]
-    lines.append(f"Parties ({a.structure_source}) :")
+    lines = [f"Tempo: {a.tempo:.0f} BPM, length {_mmss(a.duration)}, {len(a.beats)} beats."]
+    lines.append(f"Parts ({a.structure_source}):")
     for s in a.sections:
         in_section = [
             e for e, b in zip(a.energy, a.beats) if s.start <= b < s.end
         ]
         avg = float(np.mean(in_section)) if in_section else 0.0
-        lines.append(f"- {s.label} {_mmss(s.start)}–{_mmss(s.end)} : énergie moyenne {avg:.2f}")
+        lines.append(f"- {s.label} {_mmss(s.start)}–{_mmss(s.end)}: mean energy {avg:.2f}")
     return "\n".join(lines)

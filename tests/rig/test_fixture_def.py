@@ -56,5 +56,5 @@ def test_malformed_qxf_is_not_fatal(data, tmp_path, rig_in_accented_dir):
     lib = FixtureLibrary([tmp_path])
     assert lib.find("Generic", "Generic RGB") is None
     rig = build_rig(rig_in_accented_dir, lib)
-    assert rig.fixtures[0].capabilities == {"inconnu"}
-    assert any("définition introuvable" in w for w in rig.warnings)
+    assert rig.fixtures[0].capabilities == {"unknown"}
+    assert any("definition not found" in w for w in rig.warnings)

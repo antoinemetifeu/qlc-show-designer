@@ -1,4 +1,4 @@
-"""Bibliothèque de définitions de projecteurs (.qxf), indexée paresseusement."""
+"""Library of fixture definitions (.qxf), indexed lazily."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from lumiere.rig.fixture_def import FixtureDef, parse_fixture_def
 
 
 def default_fixture_dirs() -> list[Path]:
-    """Dossiers de définitions : LUMIERE_FIXTURE_DIRS (séparés par ':') sinon QLC+ sur Mac."""
+    """Definition folders: LUMIERE_FIXTURE_DIRS (separated by ':'), otherwise QLC+ on Mac."""
     override = os.environ.get("LUMIERE_FIXTURE_DIRS", "")
     if override.strip():
         return [Path(p).expanduser() for p in override.split(":") if p.strip()]

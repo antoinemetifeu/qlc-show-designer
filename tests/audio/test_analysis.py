@@ -32,9 +32,10 @@ def test_allin1_absent_falls_back(click120, tmp_path, monkeypatch):
     assert a.structure_source == "librosa"
 
 
-def test_summary_fr(click120):
+def test_summary_english(click120):
     s = summarize_analysis(analyze_song(click120, use_allin1=False))
-    assert "120" in s and "BPM" in s and "partie_1" in s
+    assert s.startswith("Tempo: 120 BPM, length ") and "Parts (librosa):" in s
+    assert "- part_1 0:00–" in s and ": mean energy " in s
 
 
 def test_pink_noise_contiguous_sections(pink20s):
@@ -49,7 +50,7 @@ def test_no_beat_long_enough(fixture, request):
     a = analyze_song(path, use_allin1=False)
     assert a.duration >= 5.0
     assert a.beats == [] and a.tempo == 0.0
-    assert len(a.sections) == 1 and a.sections[0].label == "partie_1"
+    assert len(a.sections) == 1 and a.sections[0].label == "part_1"
 
 
 def test_fallback_not_cached_under_allin1_key(click120, tmp_path, monkeypatch):
@@ -102,3 +103,12 @@ def test_cache_write_failure_keeps_analysis(click120, tmp_path, monkeypatch):
     monkeypatch.setattr(cache, "write_cache", boom)
     result = analyze_song(click120, cache_dir=tmp_path / "c", use_allin1=False)
     assert result.tempo > 0
+
+
+def test_cache_key_is_versioned(click120, tmp_path):
+    from lumiere.audio.analysis import ANALYSIS_VERSION
+
+    assert ANALYSIS_VERSION == 2
+    analyze_song(click120, cache_dir=tmp_path / "cache", use_allin1=False)
+    names = [p.name for p in (tmp_path / "cache").iterdir()]
+    assert len(names) == 1 and names[0].endswith("-v2-librosa.json")

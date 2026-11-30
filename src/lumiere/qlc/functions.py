@@ -8,6 +8,7 @@ from pathlib import Path
 
 import soundfile as sf
 
+from lumiere import GENERATED_PREFIX
 from lumiere.qlc.workspace import Workspace, q
 
 
@@ -32,9 +33,9 @@ class VcButton:
 
 def _check(name: str, path: str) -> None:
     if "|" in name or "|" in path:
-        raise ValueError(f"'|' interdit dans le nom ou le chemin : {name!r}, {path!r}")
-    if not path.startswith("IA/"):
-        raise ValueError(f"le chemin d'une fonction générée doit commencer par 'IA/' : {path!r}")
+        raise ValueError(f"'|' is not allowed in a name or path: {name!r}, {path!r}")
+    if not path.startswith(GENERATED_PREFIX):
+        raise ValueError(f"a generated function path must start with {GENERATED_PREFIX!r}: {path!r}")
 
 
 def _new_function(
@@ -51,7 +52,7 @@ def _new_function(
     else:
         fid = int(function_id)
         if fid < 0 or any(i == fid for i, _, _ in ws.functions()):
-            raise ValueError(f"identifiant de fonction déjà utilisé ou invalide : {function_id}")
+            raise ValueError(f"function id already used or invalid: {function_id}")
     return ET.Element(q("Function"), {"ID": str(fid), "Type": ftype, "Name": name, "Path": path})
 
 

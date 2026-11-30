@@ -52,22 +52,22 @@ def test_roundtrip_preserves_rig(reference, tmp_path):
 
 def test_generated_structure_matches_reference(reference, tmp_path, short_wav):
     ws = Workspace.load(reference)
-    sid = add_scene(ws, "Rouge", "IA/Démo", {(0, 0): 255, (0, 3): 255})
-    aid = add_audio(ws, "Piste", "IA/Démo", short_wav)
-    show = add_show(ws, "Démo", "IA/Démo", 120.0, [
+    sid = add_scene(ws, "Red", "AI/Demo", {(0, 0): 255, (0, 3): 255})
+    aid = add_audio(ws, "Piste", "AI/Demo", short_wav)
+    show = add_show(ws, "Demo", "AI/Demo", 120.0, [
         ShowTrack("Audio", [ShowItem(aid, 0, 4000)]),
         ShowTrack("Contres", [ShowItem(sid, 1000, 2000)])])
-    add_vc_page(ws, "IA – Démo", [VcButton("Rouge", sid)])
+    add_vc_page(ws, "AI – Demo", [VcButton("Red", sid)])
     assert element_shape(ws, show) == element_shape_of_reference(reference, "Ref Show")
     assert element_shape(ws, sid) == element_shape_of_reference(reference, "Ref Scene")
     assert element_shape(ws, aid) == element_shape_of_reference(reference, "Ref Audio")
-    assert {t for _, t, p in ws.functions() if p.startswith("IA/")} == {"Scene", "Audio", "Show"}
+    assert {t for _, t, p in ws.functions() if p.startswith("AI/")} == {"Scene", "Audio", "Show"}
     assert (sid, aid, show) == (3, 4, 5)
     out = tmp_path / "out.qxw"
     ws.save(out, backup=False)
     reloaded = Workspace.load(out)
     pages = reloaded.root.find(q("VirtualConsole")).findall(q("Frame"))
-    assert [p.get("Caption") for p in pages] == ["Page 1", "IA – Démo"]
+    assert [p.get("Caption") for p in pages] == ["Page 1", "AI – Demo"]
     ids = [e.get("ID") for e in reloaded.root.find(q("VirtualConsole")).iter(q("Button"))]
     assert len(ids) == len(set(ids)) == 2
     assert shape(pages[1]) == shape(pages[0])
@@ -79,7 +79,7 @@ def test_audio_source_relative_to_project(reference, tmp_path, short_wav):
     shutil.copy(short_wav, p.parent / "ref_audio.wav")
     shutil.copy(reference, p)
     ws = Workspace.load(p)
-    add_audio(ws, "Piste", "IA/x", p.parent / "ref_audio.wav")
+    add_audio(ws, "Piste", "AI/x", p.parent / "ref_audio.wav")
     ws.save(p, backup=False)
     sources = [s.text for s in Workspace.load(p).root.iter(q("Source"))]
     assert sources == ["ref_audio.wav", "ref_audio.wav"]
@@ -87,8 +87,8 @@ def test_audio_source_relative_to_project(reference, tmp_path, short_wav):
 
 def test_remove_generated_keeps_user_functions(reference):
     ws = Workspace.load(reference)
-    sid = add_scene(ws, "Rouge", "IA/Démo", {(0, 0): 255})
-    add_vc_page(ws, "IA", [VcButton("Rouge", sid)])
+    sid = add_scene(ws, "Red", "AI/Demo", {(0, 0): 255})
+    add_vc_page(ws, "AI", [VcButton("Red", sid)])
     assert ws.remove_generated() == 1
     assert any(n.endswith("Ref Scene") for _, _, n in ws.functions())
     assert [b.get("Caption") for b in ws.root.iter(q("Button"))] == ["Ref Button"]
@@ -107,19 +107,19 @@ def test_no_backup_for_new_file(reference, tmp_path):
 
 def test_pipe_in_name_rejected(reference):
     with pytest.raises(ValueError):
-        add_scene(Workspace.load(reference), "A|B", "IA/x", {})
+        add_scene(Workspace.load(reference), "A|B", "AI/x", {})
 
 
 def test_scene_values_sorted_per_fixture(reference):
     ws = Workspace.load(reference)
-    sid = add_scene(ws, "S", "IA/x", {(1, 2): 5, (0, 3): 255, (0, 0): 10})
+    sid = add_scene(ws, "S", "AI/x", {(1, 2): 5, (0, 3): 255, (0, 0): 10})
     f = [f for f in ws.engine.findall(q("Function")) if f.get("ID") == str(sid)][0]
     assert [(v.get("ID"), v.text) for v in f.findall(q("FixtureVal"))] == [("0", "0,10,3,255"), ("1", "2,5")]
 
 
 def test_save_elsewhere_audio_source_resolves(reference, tmp_path, short_wav):
     ws = Workspace.load(reference)
-    add_audio(ws, "Piste", "IA/x", short_wav)
+    add_audio(ws, "Piste", "AI/x", short_wav)
     out = tmp_path / "autre" / "dossier" / "p.qxw"
     out.parent.mkdir(parents=True)
     ws.save(out, backup=False)
@@ -132,11 +132,11 @@ def test_failed_adds_leave_workspace_unchanged(reference, tmp_path, short_wav):
     before = ws.functions()
     vc_before = ET.tostring(ws.root.find(q("VirtualConsole")))
     with pytest.raises(ValueError):
-        add_show(ws, "S", "IA/x", 120, [ShowTrack("a|b", [])])
+        add_show(ws, "S", "AI/x", 120, [ShowTrack("a|b", [])])
     with pytest.raises(ValueError):
         add_scene(ws, "S", "IA|x", {})
     with pytest.raises(Exception):
-        add_audio(ws, "A", "IA/x", tmp_path / "missing.wav")
+        add_audio(ws, "A", "AI/x", tmp_path / "missing.wav")
     with pytest.raises(ValueError):
         add_vc_page(ws, "P", [VcButton("ok", 0), VcButton("a|b", 0)])
     assert ws.functions() == before
@@ -161,8 +161,8 @@ def test_add_vc_page_does_not_copy_user_widgets(reference):
     ET.SubElement(slider, q("WindowState"), {"Visible": "True", "X": "0", "Y": "0", "Width": "5", "Height": "5"})
     sub = ET.SubElement(page1, q("Frame"), {"Caption": "Sub", "ID": "9"})
     ET.SubElement(sub, q("WindowState"), {"Visible": "True", "X": "0", "Y": "0", "Width": "5", "Height": "5"})
-    add_vc_page(ws, "IA – Démo", [VcButton("A", 0), VcButton("B", 0)])
-    page = next(f for f in vc.findall(q("Frame")) if f.get("Caption") == "IA – Démo")
+    add_vc_page(ws, "AI – Demo", [VcButton("A", 0), VcButton("B", 0)])
+    page = next(f for f in vc.findall(q("Frame")) if f.get("Caption") == "AI – Demo")
     widgets = [c for c in page if c.get("ID") is not None]
     assert [c.tag for c in widgets] == [q("Button")] * 2
     assert all(int(c.get("ID")) > 9 for c in widgets)
@@ -175,17 +175,17 @@ def test_function_id_reuse_and_collision(reference):
     ws = Workspace.load(reference)
     used = ws.functions()[0][0]
     with pytest.raises(ValueError):
-        add_scene(ws, "X", "IA/Démo", {(0, 0): 1}, function_id=used)
+        add_scene(ws, "X", "AI/Demo", {(0, 0): 1}, function_id=used)
     new_id = ws.next_function_id() + 5
-    assert add_scene(ws, "X", "IA/Démo", {(0, 0): 1}, function_id=new_id) == new_id
+    assert add_scene(ws, "X", "AI/Demo", {(0, 0): 1}, function_id=new_id) == new_id
 
 
 def test_remove_generated_spares_user_page_buttons(reference):
     ws = Workspace.load(reference)
-    sid = add_scene(ws, "Rouge", "IA/Démo", {(0, 0): 255})
+    sid = add_scene(ws, "Red", "AI/Demo", {(0, 0): 255})
     user = ws.root.find(q("VirtualConsole")).find(q("Frame"))
     btn = ET.SubElement(user, q("Button"), {"Caption": "Perso", "ID": "50"})
     ET.SubElement(btn, q("Function"), {"ID": str(sid)})
-    add_vc_page(ws, "IA – Démo", [VcButton("Rouge", sid)])
+    add_vc_page(ws, "AI – Demo", [VcButton("Red", sid)])
     ws.remove_generated()
     assert sorted(b.get("Caption") for b in ws.root.iter(q("Button"))) == ["Perso", "Ref Button"]

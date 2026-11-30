@@ -1,4 +1,4 @@
-"""Lecture des définitions de projecteurs QLC+ (.qxf)."""
+"""Reader for QLC+ fixture definitions (.qxf)."""
 
 from __future__ import annotations
 

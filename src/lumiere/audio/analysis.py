@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from lumiere.audio import cache, structure
 from lumiere.audio.structure import Section
 
-ANALYSIS_VERSION = 2
+ANALYSIS_VERSION = 3
 """Bump when the analysis output changes: it is part of the cache key."""
 
 SR = 22050
@@ -26,6 +26,8 @@ class SongAnalysis(BaseModel):
     sections: list[Section]
     energy: list[float]
     onsets: list[float]
+    kicks: list[float] = []
+    version: int = ANALYSIS_VERSION
     structure_source: Literal["allin1", "librosa"]
 
 
@@ -62,6 +64,25 @@ def _fit_sections(sections: list[Section], duration: float) -> list[Section]:
     return out
 
 
+def _detect_kicks(y: np.ndarray) -> list[float]:
+    """Onsets of the low band (mel spectrogram capped at 150 Hz).
+
+    A long FFT resolves the low bands; the peak-picking threshold is relative to
+    the strongest low-band onset so hi-hat leakage into the low mels is ignored.
+    """
+    try:
+        env = librosa.onset.onset_strength(y=y, sr=SR, n_fft=4096, n_mels=8, fmax=150)
+        peak = float(env.max()) if env.size else 0.0
+        if peak <= 0:
+            return []
+        times = librosa.onset.onset_detect(
+            onset_envelope=env / peak, sr=SR, units="time", backtrack=False, delta=0.25
+        )
+    except Exception:  # noqa: BLE001 - too short / degenerate audio: no kicks
+        return []
+    return [float(t) for t in times]
+
+
 def _compute(path: Path, use_allin1: bool) -> SongAnalysis:
     y, _ = librosa.load(path, sr=SR, mono=True)
     duration = float(len(y) / SR)
@@ -69,7 +90,7 @@ def _compute(path: Path, use_allin1: bool) -> SongAnalysis:
     if duration < MIN_DURATION:
         return SongAnalysis(
             **base, tempo=0.0, beats=[], downbeats=[], sections=_single_section(duration),
-            energy=[], onsets=[], structure_source="librosa",
+            energy=[], onsets=[], kicks=[], structure_source="librosa",
         )
 
     tempo, beat_frames = librosa.beat.beat_track(y=y, sr=SR, units="frames")
@@ -77,7 +98,7 @@ def _compute(path: Path, use_allin1: bool) -> SongAnalysis:
     if len(beat_frames) == 0:
         return SongAnalysis(
             **base, tempo=0.0, beats=[], downbeats=[], sections=_single_section(duration),
-            energy=[], onsets=[], structure_source="librosa",
+            energy=[], onsets=[], kicks=[], structure_source="librosa",
         )
     tempo = float(np.atleast_1d(tempo)[0])
     beat_times = librosa.frames_to_time(beat_frames, sr=SR)
@@ -96,6 +117,8 @@ def _compute(path: Path, use_allin1: bool) -> SongAnalysis:
     energy = [v / peak if peak > 0 else 0.0 for v in per_beat]
 
     onsets = librosa.onset.onset_detect(y=y, sr=SR, units="time")
+
+    kicks = _detect_kicks(y)
 
     downbeats = [float(t) for t in beat_times[::4]]
     sections = None
@@ -116,6 +139,7 @@ def _compute(path: Path, use_allin1: bool) -> SongAnalysis:
         sections=sections,
         energy=energy,
         onsets=[float(t) for t in onsets],
+        kicks=kicks,
         structure_source=source,
     )
 
@@ -124,7 +148,7 @@ def analyze_song(
     path: Path, cache_dir: Path | None = None, use_allin1: bool = True
 ) -> SongAnalysis:
     path = Path(path)
-    cache_dir = cache_dir if cache_dir is not None else cache.DEFAULT_CACHE_DIR
+    cache_dir = cache_dir if cache_dir is not None else cache.default_cache_dir()
     sha = f"{cache.file_sha256(path)}-v{ANALYSIS_VERSION}"
     # Entries under the plain key are always All-In-One results; librosa-only
     # results (requested or fallback) live under "-librosa" so that a later
@@ -149,6 +173,94 @@ def analyze_song(
     except OSError:
         pass  # a failing cache must never discard a finished analysis
     return analysis
+
+
+class Correction(BaseModel):
+    action: Literal["move_start", "rename", "merge_with_next", "split"]
+    part: str
+    time: float | None = None
+    name: str | None = None
+
+
+def _index_of(sections: list[Section], part: str) -> int:
+    for i, s in enumerate(sections):
+        if s.label == part:
+            return i
+    available = ", ".join(s.label for s in sections)
+    raise ValueError(f"Unknown part '{part}'. Available parts: {available}.")
+
+
+def _require(value, what: str, c: Correction):
+    if value is None:
+        raise ValueError(f"Action '{c.action}' on part '{c.part}' requires '{what}'.")
+    return value
+
+
+def _check_unique(sections: list[Section], name: str, part: str) -> None:
+    if any(s.label == name for s in sections):
+        available = ", ".join(s.label for s in sections)
+        raise ValueError(
+            f"Cannot use name '{name}' for part '{part}': it already exists. "
+            f"Available parts: {available}."
+        )
+
+
+def _apply_one(sections: list[Section], c: Correction) -> list[Section]:
+    i = _index_of(sections, c.part)
+    cur = sections[i]
+    available = ", ".join(s.label for s in sections)
+    out = list(sections)
+    if c.action == "move_start":
+        t = _require(c.time, "time", c)
+        if i == 0:
+            raise ValueError(
+                f"Part '{c.part}' is the first part and always starts at 0. "
+                f"Available parts: {available}."
+            )
+        prev = sections[i - 1]
+        if not prev.start < t < cur.end:
+            raise ValueError(
+                f"Cannot move the start of '{c.part}' to {t}: it must stay between "
+                f"{prev.start} and {cur.end} so no part becomes empty. "
+                f"Available parts: {available}."
+            )
+        out[i - 1] = Section(label=prev.label, start=prev.start, end=t)
+        out[i] = Section(label=cur.label, start=t, end=cur.end)
+    elif c.action == "rename":
+        name = _require(c.name, "name", c)
+        if name != c.part:
+            _check_unique(sections, name, c.part)
+        out[i] = Section(label=name, start=cur.start, end=cur.end)
+    elif c.action == "merge_with_next":
+        if i == len(sections) - 1:
+            raise ValueError(
+                f"Part '{c.part}' is the last part: nothing to merge with. "
+                f"Available parts: {available}."
+            )
+        nxt = sections[i + 1]
+        out[i : i + 2] = [Section(label=cur.label, start=cur.start, end=nxt.end)]
+    else:  # split
+        t = _require(c.time, "time", c)
+        name = _require(c.name, "name", c)
+        if not cur.start < t < cur.end:
+            raise ValueError(
+                f"Cannot split '{c.part}' at {t}: it must fall inside "
+                f"{cur.start}-{cur.end}. Available parts: {available}."
+            )
+        _check_unique(sections, name, c.part)
+        out[i : i + 1] = [
+            Section(label=cur.label, start=cur.start, end=t),
+            Section(label=name, start=t, end=cur.end),
+        ]
+    return out
+
+
+def apply_corrections(a: SongAnalysis, corrections: list[Correction]) -> SongAnalysis:
+    """Return a new analysis with the user's structure corrections applied in order."""
+    sections = [s.model_copy() for s in a.sections]
+    for c in corrections:
+        sections = _apply_one(sections, c)
+    return a.model_copy(update={"sections": sections})
 
 
 def _mmss(t: float) -> str:

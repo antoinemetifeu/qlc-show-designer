@@ -1,7 +1,13 @@
 import numpy as np
 import pytest
 
-from lumiere.audio.analysis import analyze_song, summarize_analysis
+from lumiere.audio.analysis import (
+    Correction,
+    analyze_song,
+    apply_corrections,
+    summarize_analysis,
+)
+from lumiere.audio.structure import Section
 
 
 def test_click_120(click120):
@@ -108,7 +114,120 @@ def test_cache_write_failure_keeps_analysis(click120, tmp_path, monkeypatch):
 def test_cache_key_is_versioned(click120, tmp_path):
     from lumiere.audio.analysis import ANALYSIS_VERSION
 
-    assert ANALYSIS_VERSION == 2
+    assert ANALYSIS_VERSION == 3
     analyze_song(click120, cache_dir=tmp_path / "cache", use_allin1=False)
     names = [p.name for p in (tmp_path / "cache").iterdir()]
-    assert len(names) == 1 and names[0].endswith("-v2-librosa.json")
+    assert len(names) == 1 and names[0].endswith(f"-v{ANALYSIS_VERSION}-librosa.json")
+
+
+def test_kicks_on_low_click(kick_and_hat):
+    a = analyze_song(kick_and_hat, use_allin1=False)
+    assert len(a.kicks) == pytest.approx(len(a.beats) / 2, rel=0.25)
+
+
+def test_kicks_empty_on_silence(silence3s, silence10s):
+    assert analyze_song(silence3s, use_allin1=False).kicks == []
+    assert analyze_song(silence10s, use_allin1=False).kicks == []
+
+
+def test_cache_versioned(click120, tmp_path):
+    from lumiere.audio.analysis import ANALYSIS_VERSION
+
+    analyze_song(click120, cache_dir=tmp_path, use_allin1=False)
+    assert any(f"-v{ANALYSIS_VERSION}" in p.name for p in tmp_path.iterdir())
+    assert analyze_song(click120, cache_dir=tmp_path, use_allin1=False).version == ANALYSIS_VERSION
+
+
+def test_default_cache_dir_from_env(click120, tmp_path, monkeypatch):
+    target = tmp_path / "elsewhere"
+    monkeypatch.setenv("LUMIERE_CACHE_DIR", str(target))
+    analyze_song(click120, use_allin1=False)
+    assert any(target.iterdir())
+
+
+def test_default_cache_dir_is_user_library(monkeypatch):
+    from pathlib import Path
+
+    from lumiere.audio import cache
+
+    monkeypatch.delenv("LUMIERE_CACHE_DIR")
+    assert cache.default_cache_dir() == Path("~/Library/Caches/lumiere/analysis").expanduser()
+
+
+def _song(tmp_sections=None):
+    from lumiere.audio.analysis import SongAnalysis
+
+    secs = tmp_sections or [
+        Section(label="intro", start=0.0, end=10.0),
+        Section(label="verse", start=10.0, end=20.0),
+        Section(label="chorus", start=20.0, end=30.0),
+    ]
+    return SongAnalysis(
+        path="x.wav", duration=30.0, tempo=120.0, beats=[], downbeats=[], sections=secs,
+        energy=[], onsets=[], kicks=[], structure_source="librosa",
+    )
+
+
+def test_corrections_keep_contiguity(click120):
+    a = analyze_song(click120, use_allin1=False)
+    b = apply_corrections(a, [Correction(action="move_start", part=a.sections[1].label, time=5.0)])
+    assert b.sections[1].start == 5.0 and b.sections[0].end == 5.0
+
+
+def test_move_start_pure_and_contiguous():
+    a = _song()
+    b = apply_corrections(a, [Correction(action="move_start", part="verse", time=12.0)])
+    assert [(s.start, s.end) for s in b.sections] == [(0.0, 12.0), (12.0, 20.0), (20.0, 30.0)]
+    assert a.sections[0].end == 10.0  # input untouched
+
+
+def test_move_start_errors():
+    a = _song()
+    for t in (0.0, 25.0, 31.0):
+        with pytest.raises(ValueError, match="verse"):
+            apply_corrections(a, [Correction(action="move_start", part="verse", time=t)])
+    with pytest.raises(ValueError, match="intro"):  # first part cannot move
+        apply_corrections(a, [Correction(action="move_start", part="intro", time=1.0)])
+    with pytest.raises(ValueError, match="time"):
+        apply_corrections(a, [Correction(action="move_start", part="verse")])
+
+
+def test_rename():
+    b = apply_corrections(_song(), [Correction(action="rename", part="verse", name="couplet")])
+    assert [s.label for s in b.sections] == ["intro", "couplet", "chorus"]
+    with pytest.raises(ValueError, match="already exists"):
+        apply_corrections(_song(), [Correction(action="rename", part="verse", name="intro")])
+    with pytest.raises(ValueError, match="name"):
+        apply_corrections(_song(), [Correction(action="rename", part="verse")])
+
+
+def test_merge_with_next():
+    b = apply_corrections(_song(), [Correction(action="merge_with_next", part="intro")])
+    assert [(s.label, s.start, s.end) for s in b.sections] == [
+        ("intro", 0.0, 20.0), ("chorus", 20.0, 30.0)
+    ]
+    with pytest.raises(ValueError, match="last part"):
+        apply_corrections(_song(), [Correction(action="merge_with_next", part="chorus")])
+
+
+def test_split():
+    b = apply_corrections(
+        _song(), [Correction(action="split", part="verse", time=15.0, name="bridge")]
+    )
+    assert [(s.label, s.start, s.end) for s in b.sections] == [
+        ("intro", 0.0, 10.0), ("verse", 10.0, 15.0), ("bridge", 15.0, 20.0), ("chorus", 20.0, 30.0)
+    ]
+    for bad in (10.0, 20.0, 5.0):
+        with pytest.raises(ValueError, match="verse"):
+            apply_corrections(
+                _song(), [Correction(action="split", part="verse", time=bad, name="z")]
+            )
+    with pytest.raises(ValueError, match="already exists"):
+        apply_corrections(
+            _song(), [Correction(action="split", part="verse", time=15.0, name="intro")]
+        )
+
+
+def test_unknown_part_lists_available():
+    with pytest.raises(ValueError, match=r"nope.*intro, verse, chorus"):
+        apply_corrections(_song(), [Correction(action="rename", part="nope", name="a")])

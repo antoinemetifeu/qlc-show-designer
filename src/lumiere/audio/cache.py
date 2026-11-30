@@ -1,9 +1,15 @@
 """Disk cache for song analyses, keyed by the sha256 of the audio file."""
 
 import hashlib
+import os
 from pathlib import Path
 
-DEFAULT_CACHE_DIR = Path(".lumiere") / "cache" / "analysis"
+
+def default_cache_dir() -> Path:
+    """Per-user cache; override with LUMIERE_CACHE_DIR (read at call time)."""
+    return Path(
+        os.environ.get("LUMIERE_CACHE_DIR", "~/Library/Caches/lumiere/analysis")
+    ).expanduser()
 
 
 def file_sha256(path: Path) -> str:

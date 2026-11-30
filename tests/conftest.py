@@ -15,6 +15,12 @@ sys.path.insert(0, str(Path(__file__).parent / "qlc"))
 from fake_qlc import FakeQlc  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _isolated_cache_dir(tmp_path_factory, monkeypatch):
+    """Tests must never touch the real user cache."""
+    monkeypatch.setenv("LUMIERE_CACHE_DIR", str(tmp_path_factory.mktemp("user-cache")))
+
+
 @pytest.fixture
 def data() -> Path:
     return DATA
@@ -101,6 +107,31 @@ def pad10s(tmp_path: Path) -> Path:
     y = 0.4 * np.sin(2 * np.pi * 220 * t) * np.minimum(1, np.minimum(t, 10 - t))
     target = tmp_path / "pad10.wav"
     sf.write(target, y.astype(np.float32), SR)
+    return target
+
+
+@pytest.fixture
+def kick_and_hat(tmp_path: Path) -> Path:
+    """30 s at 120 BPM: 60 Hz kick on beats 1 and 3 of each bar, 8 kHz hat on every beat."""
+    n = 30 * SR
+    y = np.zeros(n, dtype=np.float32)
+    rng = np.random.default_rng(1)
+    kl = int(0.12 * SR)
+    kt = np.arange(kl) / SR
+    kick = 0.9 * np.sin(2 * np.pi * 60 * kt) * np.exp(-kt / 0.04)
+    hl = int(0.02 * SR)
+    ht = np.arange(hl) / SR
+    hat = 0.3 * np.sin(2 * np.pi * 8000 * ht) * rng.uniform(0.5, 1, hl) * np.exp(-ht / 0.008)
+    for k in range(60):
+        start = int(k * 0.5 * SR)
+        if k % 4 in (0, 2):
+            seg = kick[: n - start]
+            y[start : start + len(seg)] += seg
+        seg = hat[: n - start]
+        y[start : start + len(seg)] += seg
+    target = tmp_path / "Mes morceaux" / "Été kick.wav"
+    target.parent.mkdir()
+    sf.write(target, y, SR)
     return target
 
 

@@ -176,24 +176,44 @@
    <Channels>5</Channels>
   </Fixture>
   <Fixture>
-   <Manufacturer>Generic</Manufacturer>
-   <Model>Generic</Model>
-   <Mode>13 Channel</Mode>
+   <Manufacturer>Eurolite</Manufacturer>
+   <Model>DMX Superstrobe 2700</Model>
+   <Mode>Normal</Mode>
    <ID>16</ID>
    <Name>Strobes 1</Name>
    <Universe>0</Universe>
    <Address>278</Address>
-   <Channels>13</Channels>
+   <Channels>2</Channels>
   </Fixture>
   <Fixture>
-   <Manufacturer>Generic</Manufacturer>
-   <Model>Generic</Model>
-   <Mode>13 Channel</Mode>
+   <Manufacturer>Eurolite</Manufacturer>
+   <Model>DMX Superstrobe 2700</Model>
+   <Mode>Normal</Mode>
    <ID>17</ID>
    <Name>Strobes 2</Name>
    <Universe>0</Universe>
-   <Address>291</Address>
-   <Channels>13</Channels>
+   <Address>280</Address>
+   <Channels>2</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Cameo</Manufacturer>
+   <Model>FLAT PRO 18</Model>
+   <Mode>8 Channel</Mode>
+   <ID>18</ID>
+   <Name>Face 1</Name>
+   <Universe>0</Universe>
+   <Address>282</Address>
+   <Channels>8</Channels>
+  </Fixture>
+  <Fixture>
+   <Manufacturer>Cameo</Manufacturer>
+   <Model>FLAT PRO 18</Model>
+   <Mode>8 Channel</Mode>
+   <ID>19</ID>
+   <Name>Face 2</Name>
+   <Universe>0</Universe>
+   <Address>290</Address>
+   <Channels>8</Channels>
   </Fixture>
   <FixtureGroup ID="0">
    <Name>Lyres beam</Name>
@@ -273,6 +293,12 @@
    <Head X="0" Y="0" Fixture="16">0</Head>
    <Head X="1" Y="0" Fixture="17">0</Head>
   </FixtureGroup>
+  <FixtureGroup ID="4">
+   <Name>Face</Name>
+   <Size X="2" Y="1"/>
+   <Head X="0" Y="0" Fixture="18">0</Head>
+   <Head X="1" Y="0" Fixture="19">0</Head>
+  </FixtureGroup>
   <Monitor DisplayMode="1" ShowLabels="1">
    <Font>Arial,12,-1,5,400,0,0,0,0,0,0,0,0,0,0,1</Font>
    <ChannelStyle>0</ChannelStyle>
@@ -289,15 +315,16 @@
    <FxItem ID="7" XPos="4800" YPos="1200" ZPos="600"/>
    <FxItem ID="8" XPos="7100" YPos="1200" ZPos="600"/>
    <FxItem ID="9" XPos="9400" YPos="1200" ZPos="600"/>
-   <FxItem ID="10" XPos="1000" YPos="0" ZPos="1500"/>
-   <FxItem ID="11" XPos="3000" YPos="0" ZPos="1500"/>
-   <FxItem ID="12" XPos="5000" YPos="0" ZPos="1500"/>
-   <FxItem ID="13" XPos="7000" YPos="0" ZPos="1500"/>
-   <FxItem ID="14" XPos="9000" YPos="0" ZPos="1500"/>
-   <FxItem ID="15" XPos="11000" YPos="0" ZPos="1500"/>
-   <FxItem ID="16" XPos="4000" YPos="4500" ZPos="800"/>
-   <FxItem ID="17" XPos="8000" YPos="4500" ZPos="800"/>
-   <LightEmitter Res="moving_head.dae" XPos="0" YPos="-0.258688" ZPos="-1.0764e-07"/>
+   <FxItem ID="10" XPos="1000" YPos="0" ZPos="1500" XRot="180"/>
+   <FxItem ID="11" XPos="3000" YPos="0" ZPos="1500" XRot="180"/>
+   <FxItem ID="12" XPos="5000" YPos="0" ZPos="1500" XRot="180"/>
+   <FxItem ID="13" XPos="7000" YPos="0" ZPos="1500" XRot="180"/>
+   <FxItem ID="14" XPos="9000" YPos="0" ZPos="1500" XRot="180"/>
+   <FxItem ID="15" XPos="11000" YPos="0" ZPos="1500" XRot="180"/>
+   <FxItem ID="16" XPos="4000" YPos="4500" ZPos="800" XRot="90"/>
+   <FxItem ID="17" XPos="8000" YPos="4500" ZPos="800" XRot="90"/>
+   <FxItem ID="18" XPos="4500" YPos="4500" ZPos="5500" XRot="-45"/>
+   <FxItem ID="19" XPos="7500" YPos="4500" ZPos="5500" XRot="-45"/>
   </Monitor>
  </Engine>
  <VirtualConsole>

@@ -206,22 +206,21 @@
    <ValueStyle>0</ValueStyle>
    <Grid Width="10" Height="6" Depth="8" Units="0" POV="2"/>
    <StageItem>0</StageItem>
-   <FxItem ID="0" XPos="3500" YPos="5000" ZPos="7500"/>
-   <FxItem ID="1" XPos="6500" YPos="5000" ZPos="7500"/>
-   <FxItem ID="2" XPos="1000" YPos="5000" ZPos="1000"/>
-   <FxItem ID="3" XPos="2600" YPos="5000" ZPos="1000"/>
-   <FxItem ID="4" XPos="4200" YPos="5000" ZPos="1000"/>
-   <FxItem ID="5" XPos="5800" YPos="5000" ZPos="1000"/>
-   <FxItem ID="6" XPos="7400" YPos="5000" ZPos="1000"/>
-   <FxItem ID="7" XPos="9000" YPos="5000" ZPos="1000"/>
+   <FxItem ID="0" XPos="3500" YPos="5000" ZPos="7500" XRot="-45"/>
+   <FxItem ID="1" XPos="6500" YPos="5000" ZPos="7500" XRot="-45"/>
+   <FxItem ID="2" XPos="1000" YPos="5000" ZPos="1000" XRot="25"/>
+   <FxItem ID="3" XPos="2600" YPos="5000" ZPos="1000" XRot="25"/>
+   <FxItem ID="4" XPos="4200" YPos="5000" ZPos="1000" XRot="25"/>
+   <FxItem ID="5" XPos="5800" YPos="5000" ZPos="1000" XRot="25"/>
+   <FxItem ID="6" XPos="7400" YPos="5000" ZPos="1000" XRot="25"/>
+   <FxItem ID="7" XPos="9000" YPos="5000" ZPos="1000" XRot="25"/>
    <FxItem ID="8" XPos="2000" YPos="5000" ZPos="1600"/>
    <FxItem ID="9" XPos="4000" YPos="5000" ZPos="1600"/>
    <FxItem ID="10" XPos="6000" YPos="5000" ZPos="1600"/>
    <FxItem ID="11" XPos="8000" YPos="5000" ZPos="1600"/>
-   <FxItem ID="12" XPos="2500" YPos="4500" ZPos="800"/>
-   <FxItem ID="13" XPos="7500" YPos="4500" ZPos="800"/>
-   <FxItem ID="14" XPos="5000" YPos="5500" ZPos="1000"/>
-   <LightEmitter Res="moving_head.dae" XPos="0" YPos="-0.258688" ZPos="-1.0764e-07"/>
+   <FxItem ID="12" XPos="2500" YPos="4500" ZPos="800" XRot="90"/>
+   <FxItem ID="13" XPos="7500" YPos="4500" ZPos="800" XRot="90"/>
+   <FxItem ID="14" XPos="5000" YPos="5500" ZPos="1000" XRot="90"/>
   </Monitor>
  </Engine>
  <VirtualConsole>

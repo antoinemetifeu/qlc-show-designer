@@ -151,7 +151,7 @@ def test_dj_full_builds(tmp_path, lib):
     assert [p for p in problems if p.severity == "error"] == []
     report = s.build(lib)
     assert report.errors == [] and report.shows == {"club": "AI/club/Club track"}
-    assert any("Strobes" in w and "definition" in w for w in report.warnings)
+    assert not any("Strobes" in w and "definition" in w for w in report.warnings)  # strobes resolve in QLC+
     efx = s.fn("club/build/Lyres beam/sweep")
     assert efx.findtext(q("Algorithm")) == "Line"
     assert int(efx.find(q("Speed")).get("Duration")) == 4 * 4 * 500

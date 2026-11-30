@@ -1,0 +1,42 @@
+version: 1
+show:
+  type: concert
+  artist: Demo band
+  style: rock
+  intent: Punchy rock show, warm verses, aggressive choruses.
+  dynamics:
+    mode: build
+palette:
+  main: "#ff3000"
+  accent: cyan
+rules:
+  strobe_max_hz: 8
+  avoid: []
+songs:
+  - id: demo
+    title: Demo song
+    audio: demo.wav
+    intent: Slow build to a big chorus.
+    parts:
+      intro:
+        level: 40
+        look: {color: warm_white, intensity: 60}
+        groups:
+          Face: {effect: fade, color: warm_white, params: {beats: 8}}
+        transition: {type: fade, beats: 4}
+      verse:
+        level: 60
+        groups:
+          Face: {effect: static, color: main}
+          Contres: {effect: chase, color: accent, params: {order: left_right}}
+          Lyres: {effect: sweep, color: blue, position: audience, params: {shape: circle, bars: 2}}
+        accents:
+          - {effect: flash, groups: [Blinders], at: first_downbeat}
+      chorus:
+        level: 100
+        groups:
+          Face: {effect: pulse, color: white, sync: kick}
+          Contres: {effect: color_cycle, params: {colors: [main, accent, "#00ff00"]}}
+          Strobe: {effect: strobe, params: {hz: 6}}
+        accents:
+          - {effect: blackout, groups: all, at: end, beats: 0.5}

@@ -65,7 +65,7 @@ def build_rig(project: Path, library: FixtureLibrary) -> RigModel:
     engine = next((e for e in root if local(e.tag) == "Engine"), None)
     rig = RigModel()
     if engine is None:
-        rig.warnings.append("projet sans section Engine")
+        rig.warnings.append("project has no Engine section")
         return rig
     for el in engine:
         tag = local(el.tag)

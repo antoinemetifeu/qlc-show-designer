@@ -21,7 +21,7 @@ def default_fixture_dirs() -> list[Path]:
 
 
 def _read_ids(path: Path) -> tuple[str, str] | None:
-    """Lit uniquement Manufacturer et Model, sans analyser tout le fichier."""
+    """Read only Manufacturer and Model, without parsing the whole file."""
     manufacturer = model = ""
     try:
         for _, el in ET.iterparse(path):

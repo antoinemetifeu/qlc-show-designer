@@ -47,7 +47,7 @@ class FixtureDef:
 
 
 def local(tag: str) -> str:
-    """Nom de balise sans espace de noms XML."""
+    """Tag name without the XML namespace."""
     return tag.rpartition("}")[2]
 
 

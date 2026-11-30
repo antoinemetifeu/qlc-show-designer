@@ -37,7 +37,7 @@ class Workspace:
     def engine(self) -> ET.Element:
         engine = self.root.find(q("Engine"))
         if engine is None:
-            raise ValueError("Workspace sans <Engine>")
+            raise ValueError("Workspace has no <Engine>")
         return engine
 
     def _function_elements(self) -> list[ET.Element]:

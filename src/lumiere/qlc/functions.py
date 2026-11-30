@@ -102,7 +102,7 @@ def add_show(
     func = _new_function(ws, "Show", name, path, function_id)
     for track in tracks:
         if "|" in track.name:
-            raise ValueError(f"'|' interdit dans le nom : {track.name!r}")
+            raise ValueError(f"'|' is not allowed in a name: {track.name!r}")
     _sub(func, "TimeDivision", {"Type": "Time", "BPM": str(int(bpm)) if float(bpm).is_integer() else str(bpm)})
     for tid, track in enumerate(tracks):
         tel = _sub(func, "Track", {"ID": str(tid), "Name": track.name, "isMute": "0"})
@@ -143,9 +143,9 @@ def remove_vc_page(ws: Workspace, title: str) -> None:
 def add_vc_page(ws: Workspace, title: str, buttons: list[VcButton]) -> None:
     for b in buttons:
         if "|" in b.label:
-            raise ValueError(f"'|' interdit dans le nom : {b.label!r}")
+            raise ValueError(f"'|' is not allowed in a name: {b.label!r}")
     if "|" in title:
-        raise ValueError(f"'|' interdit dans le nom : {title!r}")
+        raise ValueError(f"'|' is not allowed in a name: {title!r}")
     root = ws.root
     vc = root.find(q("VirtualConsole"))
     if vc is None:

@@ -1,3 +1,4 @@
+import re
 import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -178,15 +179,38 @@ async def test_load_in_qlc_exact_message(fake_qlc, reference_copy, monkeypatch):
     )
 
 
-def test_server_instructions_and_english_descriptions():
+FRENCH_WORDS = (" le ", " la ", " les ", " des ", " pas ", " pour ", " sans ", " avec ", " dans ",
+                "interdit", "projet", "introuvable", "erreur")
+
+
+def _french_hits(text: str) -> list[str]:
+    low = f" {text.lower()} "
+    return [w for w in FRENCH_WORDS if w in low] + re.findall("[àâçéèêëîïôûùüÿœ]", low)
+
+
+def test_server_instructions_in_english():
     assert "Answer the user in their own language; tool output is in English" in mcp.instructions
+    assert not _french_hits(mcp.instructions)
 
 
 async def test_tool_descriptions_english():
-    import re
-
     for t in await mcp.list_tools():
-        assert not re.search("[àâçéèêëîïôûùüÿœ]", t.description or ""), t.name
+        assert not _french_hits(t.description or ""), t.name
+
+
+def test_no_french_string_literals_in_src():
+    import ast
+
+    import lumiere
+
+    bad = []
+    for path in Path(lumiere.__file__).parent.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                hits = _french_hits(node.value)
+                if hits:
+                    bad.append((path.name, node.lineno, hits))
+    assert not bad, bad
 
 
 def test_httpx_logs_silenced():

@@ -1,0 +1,51 @@
+version: 1
+show:
+  type: concert
+  artist: Test band
+  style: rock
+  intent: Punchy rock show that keeps its biggest looks for the chorus.
+  dynamics:
+    mode: build
+palette:
+  main: "#ff3000"
+  accent: cyan
+rules:
+  strobe_max_hz: 8
+  fallback_bpm: 100
+songs:
+  - id: anthem
+    title: Anthem
+    audio: anthem.wav
+    intent: Warm start, driving verse, everything in the chorus.
+    parts:
+      intro:
+        level: 40
+        look: {color: warm_white, intensity: 60}
+        groups:
+          Face: {effect: fade, color: warm_white, params: {beats: 8}}
+      verse:
+        level: 60
+        look: {color: main, intensity: 50}
+        transition: {type: fade, beats: 2}
+        groups:
+          Face: {effect: static, color: warm_white}
+          Contres: {effect: chase, color: main, params: {order: left_right}}
+          Lyres: {effect: sweep, color: blue, position: audience, params: {shape: circle, bars: 2, amplitude: 30}}
+        accents:
+          - {effect: flash, groups: [Blinders], at: first_downbeat}
+      chorus:
+        level: 100
+        groups:
+          Face: {effect: pulse, color: white, sync: kick}
+          Contres: {effect: color_cycle, params: {colors: [main, accent, "#00ff00"], beats_per_color: 2}}
+          Lyres: {effect: sweep, color: accent, params: {shape: eight, center: audience, bars: 1}}
+          Blinders: {effect: flash, sync: beat}
+          Strobe: {effect: strobe, params: {hz: 12}}
+        accents:
+          - {effect: blackout, groups: all, at: end, beats: 0.5}
+      outro:
+        level: 50
+        look: {color: amber, intensity: 70}
+        transition: {type: fade, beats: 4}
+        groups:
+          Contres: {effect: pulse, color: main, sync: beat, params: {low: 10}}

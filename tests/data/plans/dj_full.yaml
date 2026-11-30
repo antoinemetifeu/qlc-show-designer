@@ -1,0 +1,41 @@
+version: 1
+show:
+  type: dj_set
+  style: house
+  intent: Long build into a hard drop, then a quiet outro.
+  dynamics:
+    mode: contrast
+palette:
+  deep: "#3000ff"
+rules:
+  strobe_max_hz: 10
+songs:
+  - id: club
+    title: Club track
+    audio: club.wav
+    parts:
+      intro:
+        level: 25
+        groups:
+          Uplights: {effect: color_cycle, params: {colors: [deep, violet], beats_per_color: 8}}
+      build:
+        level: 60
+        groups:
+          Uplights: {effect: color_cycle, params: {colors: [deep, magenta, cyan], beats_per_color: 4}}
+          Barres pixel: {effect: chase, color: cyan, sync: half_beat, params: {order: center_out}}
+          Lyres beam: {effect: sweep, color: white, position: sky, params: {shape: line, bars: 4, amplitude: 45}}
+        accents:
+          - {effect: blackout, groups: all, at: end, beats: 2}
+      drop:
+        level: 100
+        groups:
+          Barres pixel: {effect: flash, color: white, sync: downbeat, params: {length: 0.5}}
+          Lyres beam: {effect: sweep, color: deep, params: {shape: circle, bars: 1, center: audience}}
+          Uplights: {effect: chase, color: magenta, params: {order: random, background: 20}}
+          Strobes: {effect: strobe, params: {hz: 10}}
+        accents:
+          - {effect: color_hit, groups: [Uplights], at: start, color: white, beats: 1}
+      outro:
+        level: 20
+        look: {color: deep, intensity: 40}
+        transition: {type: fade, beats: 8}

@@ -1,0 +1,39 @@
+version: 1
+show:
+  type: concert
+  style: singer-songwriter
+  intent: Intimate, warm and still; the light never competes with the voice.
+  dynamics:
+    mode: restrained
+    description: Never above 45%, slow changes only.
+palette:
+  candle: warm_white
+rules:
+  strobe_max_hz: 8
+  avoid: [strobe]
+songs:
+  - id: ballad
+    title: Ballad
+    audio: ballad.wav
+    parts:
+      intro:
+        level: 20
+        look: {color: candle, intensity: 60}
+        groups:
+          Face: {effect: fade, color: candle, params: {beats: 8}}
+      verse:
+        level: 30
+        groups:
+          Face: {effect: static, color: candle}
+          Contres: {effect: static, color: amber, intensity: 60}
+      chorus:
+        level: 45
+        transition: {type: fade, beats: 4}
+        groups:
+          Face: {effect: static, color: candle}
+          Contres: {effect: chase, color: amber, params: {order: left_right, division: 4, background: 30}}
+          Lyres: {effect: static, color: amber, position: audience, intensity: 50}
+      outro:
+        level: 15
+        look: {color: candle, intensity: 50}
+        transition: {type: fade, beats: 8}

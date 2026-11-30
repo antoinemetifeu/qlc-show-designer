@@ -65,10 +65,13 @@ def _sub(parent: ET.Element, tag: str, attrs: dict[str, str] | None = None, text
 
 
 def add_scene(
-    ws: Workspace, name: str, path: str, values: dict[tuple[int, int], int], *, function_id: int | None = None
+    ws: Workspace, name: str, path: str, values: dict[tuple[int, int], int], *, function_id: int | None = None,
+    fade_in_ms: int = 0, fade_out_ms: int = 0,
 ) -> int:
+    if fade_in_ms < 0 or fade_out_ms < 0:
+        raise ValueError(f"scene fade times must be >= 0: {fade_in_ms}, {fade_out_ms}")
     func = _new_function(ws, "Scene", name, path, function_id)
-    _sub(func, "Speed", {"FadeIn": "0", "FadeOut": "0", "Duration": "0"})
+    _sub(func, "Speed", {"FadeIn": str(int(fade_in_ms)), "FadeOut": str(int(fade_out_ms)), "Duration": "0"})
     by_fixture: dict[int, dict[int, int]] = {}
     for (fid, ch), val in values.items():
         by_fixture.setdefault(fid, {})[ch] = max(0, min(255, int(val)))

@@ -11,3 +11,7 @@ Normalisations constatées au réenregistrement :
 - **Show** : `Color` ajouté sur chaque `ShowFunction` (déjà connu).
 
 Vérifié en direct : en lançant le Show, le Chaser fait défiler les contres (un PAR rouge à la fois) et l'EFX fait tourner les 4 lyres (les indicateurs pan/tilt bougent dans la vue 2D, décalés entre lyres en mode `Asymmetric`).
+
+## Écriture des chenillards, mouvements et groupes
+
+Le 2026-11-30 : deux Scenes, un Chaser, un EFX (Circle sur les 4 lyres) et un groupe écrits par `lumiere.qlc.functions` sur une copie du kit rock, ouverts dans QLC+ 5.3.1 puis réenregistrés (⌘S) : fichier **identique à l'indentation près**, et le Chaser comme l'EFX tournent (`Running`). Une empreinte calculée sur le XML canonique sans espaces est donc stable pour ces types.

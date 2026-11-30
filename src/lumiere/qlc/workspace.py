@@ -62,28 +62,22 @@ class Workspace:
                 return f
         return None
 
-    def vc_page_by_id(self, widget_id: int) -> ET.Element | None:
-        """The top-level virtual-console page (Frame) holding the widget with this ID.
-
-        Generated pages have no ID of their own: they are tracked by their first button.
-        """
+    def vc_pages(self, caption: str) -> list[ET.Element]:
+        """Top-level virtual-console pages (Frames) with this caption."""
         vc = self.root.find(q("VirtualConsole"))
         if vc is None:
-            return None
-        for frame in vc.findall(q("Frame")):
-            if frame.get("ID") == str(widget_id) or any(
-                c.get("ID") == str(widget_id) for c in frame if c.tag != q("Frame")
-            ):
-                return frame
-        return None
+            return []
+        return [f for f in vc.findall(q("Frame")) if f.get("Caption") == caption]
 
-    def remove_vc_page_by_id(self, widget_id: int) -> bool:
+    @staticmethod
+    def page_widget_ids(page: ET.Element) -> set[int]:
+        """IDs of the widgets sitting directly on a page (sub-frames included as widgets)."""
+        return {int(c.get("ID")) for c in page if c.get("ID", "").isdigit()}
+
+    def remove_vc_frame(self, page: ET.Element) -> None:
         vc = self.root.find(q("VirtualConsole"))
-        page = self.vc_page_by_id(widget_id)
-        if vc is None or page is None:
-            return False
-        vc.remove(page)
-        return True
+        if vc is not None and page in list(vc):
+            vc.remove(page)
 
     def remove_function(self, function_id: int) -> bool:
         f = self.function_element(function_id)

@@ -17,10 +17,9 @@ def ws(data) -> Workspace:
     return Workspace.load(data / "reference_effects_v5.qxw")
 
 
-def build(ws: Workspace, manifest: Manifest, groups: list[str], *, check: bool = True) -> None:
+def build(ws: Workspace, manifest: Manifest, groups: list[str]) -> None:
     """Tiny stand-in for the compiler: one scene per group plus a chaser over them."""
-    if check:
-        reconcile(ws, manifest)
+    reconcile(ws, manifest)
     rewrite = prepare_rebuild(ws, manifest)
     alloc = Allocator(ws, manifest)
     scene_ids = []
@@ -92,26 +91,96 @@ def test_user_button_still_valid_after_rebuild(ws):
     m = Manifest()
     build(ws, m, ["a"])
     sid = m.entries["song/a/scene"].function_id
-    page = add_vc_page(ws, "My page", [VcButton("mine", sid)])
+    ids = add_vc_page(ws, "My page", [VcButton("mine", sid)])
     build(ws, m, ["a"])
-    page_el = ws.vc_page_by_id(page)
-    assert page_el is not None
+    page_el = ws.vc_pages("My page")[0]
+    assert ws.page_widget_ids(page_el) == set(ids)
     assert page_el.find(q("Button")).find(q("Function")).get("ID") == str(sid)
     assert ws.function_element(sid) is not None
 
 
-def test_reattach_rewrites(ws):
+def user_function(ws: Workspace, fid: int) -> None:
+    ws.insert_function(ET.Element(q("Function"), {"ID": str(fid), "Type": "Scene", "Name": "Mine", "Path": "Mine"}))
+
+
+def next_call(m: Manifest, path: Path) -> Manifest:
+    """Simulate a separate tool call: the manifest goes through its JSON file."""
+    m.save(path)
+    return Manifest.load(path)
+
+
+def test_reattach_hand_edited_across_calls(ws, tmp_path):
+    mp = tmp_path / "m.json"
     m = Manifest()
     build(ws, m, ["a"])
     key = "song/a/scene"
     fid = m.entries[key].function_id
     ws.function_element(fid).find(q("FixtureVal")).text = "0,99"
-    reconcile(ws, m)
-    reattach(m, [key])
-    build(ws, m, ["a"], check=False)
+    build(ws, m, ["a"])
+    assert m.entries[key].detached
+    m2 = next_call(m, mp)
+    reattach(m2, [key])
+    m3 = next_call(m2, mp)
+    build(ws, m3, ["a"])
     assert ws.function_element(fid).find(q("FixtureVal")).text == "0,10"
-    assert not m.entries[key].detached
-    reattach(m, "all")
+    assert not m3.entries[key].detached and not m3.entries[key].reattach_pending
+    assert reconcile(ws, m3).detached == []
+
+
+def test_reattach_hand_deleted_across_calls(ws, tmp_path):
+    mp = tmp_path / "m.json"
+    m = Manifest()
+    build(ws, m, ["a", "b"])
+    fid = m.entries["song/a/scene"].function_id
+    ws.remove_function(fid)
+    build(ws, m, ["a", "b"])
+    assert ws.function_element(fid) is None
+    m2 = next_call(m, mp)
+    reattach(m2, "all")
+    build(ws, next_call(m2, mp), ["a", "b"])
+    assert ws.function_element(fid) is not None
+
+
+def test_freed_id_taken_by_user_function(ws):
+    m = Manifest()
+    build(ws, m, ["a", "b"])
+    key = "song/a/scene"
+    fid = m.entries[key].function_id
+    ws.remove_function(fid)
+    user_function(ws, fid)  # QLC+ hands the freed id to a user function
+    rec = reconcile(ws, m)
+    assert rec.removed_by_user == [key] and rec.detached == []
+    reattach(m, [key])
+    build(ws, m, ["a", "b"])
+    assert ws.function_element(fid).get("Name") == "Mine"
+    assert m.entries[key].function_id != fid
+    chase = ws.function_element(m.entries["song/chase"].function_id)
+    assert str(fid) not in [s.text for s in chase.findall(q("Step"))]
+
+
+def test_pending_never_deletes_user_function_with_same_id(ws):
+    m = Manifest()
+    build(ws, m, ["a"])
+    key = "song/a/scene"
+    fid = m.entries[key].function_id
+    ws.remove_function(fid)
+    user_function(ws, fid)
+    m.entries[key].detached = True
+    reattach(m, [key])
+    prepare_rebuild(ws, m)
+    assert ws.function_element(fid).get("Name") == "Mine"
+
+
+def test_id_for_is_idempotent(ws):
+    m = Manifest()
+    build(ws, m, ["a"])
+    prepare_rebuild(ws, m)
+    alloc = Allocator(ws, m)
+    first = alloc.id_for("song/a/scene")
+    add_scene(ws, "a", "AI/song/a", {(0, 0): 10}, function_id=first)
+    assert alloc.id_for("song/a/scene") == first
+    n1 = alloc.id_for("new")
+    assert alloc.id_for("new") == n1
 
 
 def test_reattach_unknown_key(ws):
@@ -121,14 +190,58 @@ def test_reattach_unknown_key(ws):
         reattach(m, ["nope"])
 
 
+def gen_page(ws, m, caption="AI"):
+    ids = add_vc_page(ws, caption, [VcButton("y", 0), VcButton("z", 0)])
+    m.record_page("main", caption, ids)
+    return ids
+
+
 def test_user_page_named_ai_untouched_and_tracked_page_removed(ws):
     m = Manifest()
     mine = add_vc_page(ws, "AI", [VcButton("x", 0)])
-    ours = add_vc_page(ws, "AI", [VcButton("y", 0)])
-    m.record_page("main", ours)
+    gen_page(ws, m)
+    assert reconcile(ws, m).detached == []
     prepare_rebuild(ws, m)
-    assert ws.vc_page_by_id(mine) is not None
-    assert ws.vc_page_by_id(ours) is None
+    pages = ws.vc_pages("AI")
+    assert len(pages) == 1 and ws.page_widget_ids(pages[0]) == set(mine)
+
+
+def test_button_moved_to_user_page_keeps_user_page(ws):
+    m = Manifest()
+    ids = gen_page(ws, m)
+    user = ws.root.find(q("VirtualConsole")).find(q("Frame"))
+    gen = ws.vc_pages("AI")[0]
+    btn = next(b for b in gen if b.get("ID") == str(ids[0]))
+    gen.remove(btn)
+    user.append(btn)
+    assert reconcile(ws, m).detached == ["main"]
+    prepare_rebuild(ws, m)
+    assert btn in list(user) and ws.vc_pages("AI") == [gen]
+
+
+def test_user_widget_added_to_generated_page_is_kept(ws):
+    m = Manifest()
+    gen_page(ws, m)
+    gen = ws.vc_pages("AI")[0]
+    ET.SubElement(gen, q("Slider"), {"Caption": "mine", "ID": "99"})
+    assert reconcile(ws, m).detached == ["main"]
+    prepare_rebuild(ws, m)
+    assert ws.vc_pages("AI") == [gen] and gen.find(q("Slider")) is not None
+    reattach(m, ["main"])
+    prepare_rebuild(ws, m)
+    assert ws.vc_pages("AI") == []
+
+
+def test_page_deleted_by_user_reported(ws):
+    m = Manifest()
+    gen_page(ws, m)
+    ws.remove_vc_frame(ws.vc_pages("AI")[0])
+    assert reconcile(ws, m).removed_by_user == ["main"]
+
+
+def test_empty_page_refused(ws):
+    with pytest.raises(ValueError):
+        add_vc_page(ws, "AI", [])
 
 
 def test_allocator_never_uses_non_generated_id(ws):
@@ -165,7 +278,7 @@ def test_fingerprint_ignores_show_color(ws):
 def test_save_load_format(tmp_path):
     m = Manifest()
     m.record("b", ET.fromstring(f'<Function xmlns="{q("x")[1:-2]}" ID="3"/>'))
-    m.record_page("p", 7)
+    m.record_page("p", "AI", [7, 8])
     path = tmp_path / "m.json"
     m.save(path)
     text = path.read_text()

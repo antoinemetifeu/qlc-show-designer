@@ -141,11 +141,13 @@ def remove_vc_page(ws: Workspace, title: str) -> None:
             vc.remove(frame)
 
 
-def add_vc_page(ws: Workspace, title: str, buttons: list[VcButton]) -> int | None:
-    """Add a page; return the widget ID of its first button (-> `vc_page_by_id`), None if empty.
+def add_vc_page(ws: Workspace, title: str, buttons: list[VcButton]) -> list[int]:
+    """Add a page; return the widget IDs of its buttons (the manifest tracks a page by them).
 
-    Pages carry no ID of their own in QLC+ files, so the manifest tracks a page by that widget.
+    Pages carry no ID of their own in QLC+ files. An empty page is refused: it could not be tracked.
     """
+    if not buttons:
+        raise ValueError("a virtual-console page needs at least one button")
     for b in buttons:
         if "|" in b.label:
             raise ValueError(f"'|' is not allowed in a name: {b.label!r}")
@@ -182,7 +184,7 @@ def add_vc_page(ws: Workspace, title: str, buttons: list[VcButton]) -> int | Non
             "Y": str(GAP + row * (BUTTON_H + GAP)), "Width": str(BUTTON_W), "Height": str(BUTTON_H)})
         _sub(btn, "Function", {"ID": str(b.function_id)})
         _sub(btn, "Action", text="Toggle")
-    return next_id if buttons else None
+    return [next_id + i for i in range(len(buttons))]
 
 
 @dataclass

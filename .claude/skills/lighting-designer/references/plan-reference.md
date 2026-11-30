@@ -1,6 +1,6 @@
 # Plan reference
 
-The lighting plan is one YAML document, saved with `write_plan`. Unknown keys are rejected. Everything below is checked by `write_plan` / `validate_plan`; read its messages, they say how to fix each problem. Keys and effect names are English; explain them to the user in their language.
+The lighting plan is one YAML document, saved with `write_plan`. Unknown keys are rejected. Everything below is checked by `write_plan` / `validate_plan`; read its messages, they say how to fix each problem. Keys, effect names and colour names are English; free text (`intent`, `title`, `description`) may be in the user's language. Explain everything to the user in their language.
 
 ## Top level
 
@@ -35,7 +35,7 @@ Colours accepted everywhere (layers, look, accents, `colors` lists): a palette n
 |---|---|---|
 | `strobe_max_hz` | 8 | Cap for every strobe. Must be above 0 and at most 20 (hard safety limit, errors above). Raise only if the user asks, and warn them. |
 | `fallback_bpm` | 100 | Tempo used when a song has no detectable tempo. |
-| `avoid` | `[]` | Effect names never to use, e.g. `[strobe]` for an audience that must not see strobes. Using one anyway is an error. Also applies to accents (`flash`, `blackout`, `color_hit`). |
+| `avoid` | `[]` | Effect names never to use, e.g. `[strobe]` for an audience that must not see strobes. Using one anyway is an error. Also applies to accents (`flash`, `blackout`, `color_hit`). `avoid: [strobe]` does not stop `flash`: use `[strobe, flash]` for sensitive audiences. |
 
 ## Song
 
@@ -101,6 +101,8 @@ Notes that save debugging:
 - A strobe-only fixture (a xenon strobe group) never lights as a wash: give it `strobe` or `flash` only. `static`/`pulse` on it stay dark.
 - `chase` on one fixture does nothing visible; use `pulse` instead. `center_out`/`out_center` work from the fixtures' x position in the 3D view.
 - Blinders and strobes are usually white-only (no colour mixing): give them no `color` (a colour on them only warns).
+- Only `strobe` is rate-capped. `flash`, `pulse` and `chase` follow the sync: BPM/60 per second on `beat`, twice on `half_beat`. Keep them at or below `strobe_max_hz` (use `bar`/`downbeat` on fast songs); the tools may later thin fast flashes, but plan within the cap.
+- `level`, `intensity` and `look.intensity` are whole numbers. A `look` only sets colour and brightness: it does not aim moving heads (only a layer `position` does).
 - Strobe parameters are never faster than the cap, whatever you write (a warning says so).
 
 ## Sync
@@ -125,14 +127,14 @@ One-off hits at a precise moment of a part, on named groups or `all`:
 | `beats` | number > 0 | 1 |
 
 - `flash`/`color_hit` light the groups at the part's level for `beats` beats; `blackout` cuts the layers of those groups for that time (use `at: end` for a blackout before the next part, `at: start` for a dark entry).
-- `all` does not flash strobe-only groups: name them (`groups: [Strobe, Blinders]`) to include them.
+- `all` does not flash strobe-only groups: name them (`groups: [Strobe, Blinders]`) to include them. Only `flash` with named groups lights a strobe-only group; `color_hit` on it stays dark.
 - Absolute seconds must be within the song duration.
 
 ## Named positions
 
 Saved with `define_positions` (positions.yaml next to the project): name -> group -> pan/tilt in degrees from the centre of the head's range. Defaults, approximate (calibrated for hung heads, tilt 0 = straight down): `center` 0/0, `audience` 90/45, `floor_front` 90/20, `sky` 90/80, `stage_left` 0/35, `stage_right` 180/35. The user must check them in QLC+'s 3D view; add performer positions such as `singer`, `drummer` with `define_positions` (merged over the others). An unknown position is an error; a position without an angle for a group is a warning and is ignored.
 
-## Example 1: acoustic ballad on the rock rig (restrained, no strobes)
+## Example 1: acoustic ballad on the rock rig (restrained, no strobes or flashes)
 
 Rig groups: Face, Contres, Lyres, Blinders, Strobe. Parts come from `analyze_song`. Positions `singer` and `guitar` were added with `define_positions`.
 
@@ -143,13 +145,13 @@ show:
   artist: Solo singer-songwriter
   style: acoustic ballad
   intent: Intimate, warm, nearly static. The voice is the light; colour arrives only in the last chorus.
-  dynamics: {mode: restrained, description: never above 65 until the final chorus}
+  dynamics: {mode: restrained, description: never above 65}
 palette:
   candle: "#ffb060"
   dusk: "#5a3070"
 rules:
   strobe_max_hz: 8
-  avoid: [strobe]
+  avoid: [strobe, flash]
 songs:
   - id: harbour-lights
     title: Harbour Lights
@@ -181,24 +183,20 @@ songs:
           Lyres: {effect: static, color: candle, position: guitar, intensity: 60}
         transition: {type: fade, beats: 8}
       chorus_2:
-        level: 100
-        look: {color: dusk}
+        level: 65
+        look: {color: dusk, intensity: 70}
         groups:
           Face: {effect: static, color: warm_white}
-          Contres: {effect: chase, color: amber, sync: half_beat, params: {order: center_out, background: 40, division: 2}}
+          Contres: {effect: pulse, color: amber, sync: bar, params: {low: 45, decay: 2}}
           Lyres: {effect: sweep, color: candle, position: singer, params: {shape: line, amplitude: 15, bars: 8}}
-          Blinders: {effect: pulse, sync: bar, params: {low: 0, decay: 2}}
-        accents:
-          - {effect: color_hit, groups: all, at: start, color: amber, beats: 2}
+        transition: {type: fade, beats: 8}
       outro:
         level: 35
         groups:
-          Face: {effect: fade, color: warm_white, params: {beats: 8}}
-        accents:
-          - {effect: blackout, groups: all, at: end, beats: 4}
+          Face: {effect: fade, color: warm_white, params: {beats: 16}}
 ```
 
-Why it works: face and warm colour carry the song, heads stay on the singer and guitarist, the only movement is a tiny sweep on the last chorus, strobes are banned, and everything held back lands in `chorus_2`.
+Why it works: face and warm colour carry the song, heads stay on the singer and guitarist, the only movement is a tiny sweep on the last chorus, strobes and flashes are banned, the ceiling stays at 65 and the song ends on a slow fade to dark.
 
 ## Example 2: techno set on the DJ rig (build, strobes, no face light)
 

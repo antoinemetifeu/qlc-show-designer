@@ -13,7 +13,7 @@ Start with the generic method: it works for any music, including genres not list
 3. **Choose the palette** from the character (see `principles.md`: temperature, complements). 2-3 colours plus an accent, named in `palette:`.
 4. **Choose the speed.** Slow music or low density: effects of 4-16 beats (`fade`, `color_cycle` with `beats_per_color` 4-8, `sweep` `bars` 4-8). Fast or dense: 0.5-2 beats. Never faster than the music can justify.
 5. **Choose the density.** How many groups move simultaneously: quiet part = 0-1, medium = 1-2, peak = most. Keep one group steady as an anchor.
-6. **Choose the heads' job** (stage wash / performer spots / floor fan / slow sweep / audience punctuation / off) and the strobe policy (see sheet; default: sparing).
+6. **Choose the heads' job** (stage wash / performer spots / floor fan / slow sweep / audience punctuation / off) and the strobe policy (see sheet; default: sparing; only if the user accepted strobes/flashes, and keep flash rates within the strobe cap).
 7. **Reserve** something for the climax and **draw the arc**: parts ranked by energy get levels from `dynamics.md`.
 8. **Make it different** from the previous song: change at least palette, signature effect and the heads' job.
 

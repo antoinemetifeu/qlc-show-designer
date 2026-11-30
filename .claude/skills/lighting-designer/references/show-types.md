@@ -30,7 +30,7 @@ The show type changes who is lit, what the light is for, and how loud it may be.
 ## Conference, corporate, ceremony
 
 - Purpose: sobriety and legibility. The speaker is lit evenly (warm/neutral white face, 70-90 %), the background supports the brand or atmosphere with static or very slow colour (a brand colour in the palette if the user gives one).
-- No effects tied to speech; minimal movement; no strobes or flash. `restrained`, `rules.avoid: [strobe, flash]` if you want to be safe.
+- No effects tied to speech; minimal movement; no strobes or flash. `restrained`, use `rules.avoid: [strobe, flash]`.
 - Music moments (intro video, walk-on, award, closing) can get a short controlled build, then back to the base look.
 - Keep audience safety and comfort in mind: no beams in people's eyes.
 
@@ -38,7 +38,7 @@ The show type changes who is lit, what the light is for, and how loud it may be.
 
 - Purpose: a warm, festive atmosphere that photographs well. Arc: arrival and ceremony (soft warm, restrained), speeches and dinner (steady, flattering, face visible), first dance (a dedicated song with its own romantic identity: slow colour changes, a single heads spot on the couple), party (dance-floor energy, pop/dance sheets).
 - Palette: ask for the couple's or hosts' colours; skin-flattering warm whites and pastels in the early evening, saturated colours for the dance floor.
-- Strobes: ask, and announce them; many guests are older or very young. Prefer `flash` on the beat, low frequency. Blackouts and heads sweeps are fun for the dance floor.
+- Strobes: ask, and announce them; many guests are older or very young. If they accept it, prefer `flash` on `bar`/`downbeat` (never faster than the strobe cap). Blackouts and heads sweeps are fun for the dance floor.
 - The rig is often small (a few pars and a head): design for it honestly and suggest cheap improvements (uplights along the walls, a front light for photos).
 
 ## Festival (shared rig)

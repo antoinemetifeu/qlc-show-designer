@@ -9,6 +9,7 @@ All numbers below are `level` values (0-100) and are starting points. `level` mu
 `analyze_song` gives per part: mean energy (0-1), attacks per second, number of kicks. Use them to rank parts:
 - Energy relative to the song matters more than the absolute value: the quietest part is the floor, the loudest the ceiling.
 - Attacks per second tell you the density of the music (sparse ~ 0-2/s, busy 4+/s): sparse parts get slow, long effects, busy parts can take faster ones.
+- Parts with generic labels (`part_1`...) or no verse/chorus: rank them by mean energy and attacks/s and assign levels by rank.
 - Kicks present: `kick` sync is available; none: use `beat`, `bar` or `onset`.
 
 ## Modes
@@ -25,7 +26,7 @@ Light mirrors the music. Map energy rank to level, keep the song's own proportio
 Understated, elegant, intimate; for ballads, acoustic shows, theatre, corporate, "everything held back".
 - **Ceiling 60** for every part, 65 at most for the single final climax (and say so). Typical: intro 20-30, verses 40-55, choruses 55-60.
 - Slow effects only: `static`, `fade` (8-16 beats), `pulse` with long `decay` (2+) on `bar` or `onset`, `sweep` with `amplitude` <= 20 and `bars` >= 8, or no sweep. Few simultaneous effects: 1-2 groups moving at once.
-- No strobes (`rules.avoid: [strobe]`), no `flash`, no hard blackouts: use fades to dark.
+- No strobes or flashes (`rules.avoid: [strobe, flash]`), no hard blackouts: use fades to dark.
 - Few colours (one family), mostly warm; transitions `fade` over 4-8 beats.
 - The contrast comes from small steps (45 to 60), and from silence/darkness, not from loudness.
 

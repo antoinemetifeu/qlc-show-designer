@@ -348,7 +348,7 @@ def test_finish_build_reports_stale_pending(ws):
     build(ws, m2, ["z"])
     m2.entries["song/z/scene"].detached = True
     reattach(m2, "all")
-    assert m2.finish_build(set()) == ["song/chase" if False else "song/z/scene"]
+    assert m2.finish_build(set()) == ["song/z/scene"]
 
 
 def test_renamed_generated_function_reported_as_edited(ws):

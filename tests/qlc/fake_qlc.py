@@ -13,6 +13,9 @@ class FakeQlc:
         self.last_project: bytes | None = None
         self.project_loaded = False
         self.load_delay = 0.5
+        self.events: list[str] = []
+        self.sticky: set[int] = set()
+        """Function ids that ignore stop requests (a misbehaving QLC+)."""
         self._runner: web.AppRunner | None = None
         self._tasks: set[asyncio.Task] = set()
 
@@ -34,6 +37,7 @@ class FakeQlc:
 
     async def _load(self, request: web.Request) -> web.Response:
         self.last_project = await request.read()
+        self.events.append("load")
         self.project_loaded = False
 
         async def finish() -> None:
@@ -66,5 +70,8 @@ class FakeQlc:
                 st = self.status.get(int(args[0]), "Stopped")
                 await ws.send_str(f"QLC+API|{cmd}|{st}")
             elif cmd == "setFunctionStatus":
-                self.status[int(args[0])] = "Running" if args[1] == "1" else "Stopped"
+                fid, on = int(args[0]), args[1] == "1"
+                self.events.append(f"{'start' if on else 'stop'}:{fid}")
+                if on or fid not in self.sticky:
+                    self.status[fid] = "Running" if on else "Stopped"
         return ws

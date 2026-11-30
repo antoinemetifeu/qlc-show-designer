@@ -32,6 +32,8 @@ class Fixture:
     channels: list[ChannelDef]
     capabilities: set[str]
     position_mm: tuple[int, int, int] | None = None
+    rotation: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    """XRot, YRot, ZRot in degrees from the Monitor block (0 when absent)."""
     definition: FixtureDef | None = None
 
 
@@ -104,6 +106,41 @@ def _positions(engine: ET.Element) -> dict[int, tuple[int, int, int]]:
     return out
 
 
+def _float(text: str) -> float:
+    try:
+        return float(text)
+    except ValueError:
+        return 0.0
+
+
+def _rotations(engine: ET.Element) -> dict[int, tuple[float, float, float]]:
+    out: dict[int, tuple[float, float, float]] = {}
+    for mon in engine:
+        if local(mon.tag) != "Monitor":
+            continue
+        for item in mon:
+            if local(item.tag) == "FxItem" and item.get("ID") is not None:
+                out[_int(item.get("ID", ""), -1)] = (
+                    _float(item.get("XRot", "0")),
+                    _float(item.get("YRot", "0")),
+                    _float(item.get("ZRot", "0")),
+                )
+    return out
+
+
+FLOOR_MM = 1000
+
+
+def orientation_warnings(rig: RigModel) -> list[str]:
+    """Fixtures on the floor that are not rotated: QLC+ draws them pointing down."""
+    return [
+        f"fixture {f.id} is on the floor but not rotated: QLC+ draws it pointing down "
+        "(under the stage); set its rotation to 180° in QLC+'s 3D view"
+        for f in sorted(rig.fixtures.values(), key=lambda f: f.id)
+        if f.position_mm is not None and f.position_mm[1] < FLOOR_MM and f.rotation[0] == 0
+    ]
+
+
 def build_rig(source: Path | Workspace, library: FixtureLibrary) -> RigModel:
     root = parse_workspace(source) if isinstance(source, (str, Path)) else source.root
     engine = next((e for e in root if local(e.tag) == "Engine"), None)
@@ -112,10 +149,11 @@ def build_rig(source: Path | Workspace, library: FixtureLibrary) -> RigModel:
         rig.warnings.append("project has no Engine section")
         return rig
     positions = _positions(engine)
+    rotations = _rotations(engine)
     for el in engine:
         tag = local(el.tag)
         if tag == "Fixture":
-            _add_fixture(rig, el, library, positions)
+            _add_fixture(rig, el, library, positions, rotations)
         elif tag == "FixtureGroup":
             ids: list[int] = []
             for head in el:
@@ -132,6 +170,7 @@ def _add_fixture(
     el: ET.Element,
     library: FixtureLibrary,
     positions: dict[int, tuple[int, int, int]],
+    rotations: dict[int, tuple[float, float, float]],
 ) -> None:
     manufacturer = child_text(el, "Manufacturer")
     model = child_text(el, "Model")
@@ -170,6 +209,7 @@ def _add_fixture(
         channels=channels,
         capabilities=caps,
         position_mm=positions.get(fid),
+        rotation=rotations.get(fid, (0.0, 0.0, 0.0)),
         definition=fdef,
     )
 
@@ -192,3 +232,21 @@ def summarize_rig(rig: RigModel) -> str:
         lines.append("Warnings:")
         lines.extend(f"- {w}" for w in rig.warnings)
     return "\n".join(lines)
+
+
+def propose_groups(rig: RigModel) -> dict[str, list[int]]:
+    """Group fixtures by model, split floor / hung when one model has both; never written."""
+    by_model: dict[str, list[Fixture]] = {}
+    for f in sorted(rig.fixtures.values(), key=lambda f: f.id):
+        by_model.setdefault(f"{f.manufacturer} {f.model}".strip() or f.name, []).append(f)
+    out: dict[str, list[int]] = {}
+    for label, fixtures in by_model.items():
+        floor = [f for f in fixtures if f.position_mm is not None and f.position_mm[1] < FLOOR_MM]
+        hung = [f for f in fixtures if f not in floor]
+        name = label.replace("|", "-")
+        if floor and hung:
+            out[f"{name} hung"] = [f.id for f in hung]
+            out[f"{name} floor"] = [f.id for f in floor]
+        else:
+            out[name] = [f.id for f in fixtures]
+    return out

@@ -1,5 +1,6 @@
 """Audio analysis: tempo, beats, downbeats, energy, onsets and song parts."""
 
+from collections import Counter
 from pathlib import Path
 from typing import Literal
 
@@ -11,11 +12,13 @@ from pydantic import BaseModel
 from lumiere.audio import cache, structure
 from lumiere.audio.structure import Section
 
-ANALYSIS_VERSION = 4
+ANALYSIS_VERSION = 5
 """Bump when the analysis output changes: it is part of the cache key."""
 
 SR = 22050
 MIN_DURATION = 5.0
+RMS_BLOCK = 4
+"""RMS frames averaged into one stored value (hop 512 at 22050 Hz: about 0.09 s)."""
 
 
 class SongAnalysis(BaseModel):
@@ -28,8 +31,24 @@ class SongAnalysis(BaseModel):
     energy: list[float]
     onsets: list[float]
     kicks: list[float] = []
+    rms: list[float] = []
+    """Loudness curve, normalised like `energy`; `rms[i]` covers `i * rms_step` onwards."""
+    rms_step: float = 0.0
     version: int = ANALYSIS_VERSION
     structure_source: Literal["allin1", "librosa"]
+
+
+def unique_labels(sections: list[Section]) -> list[Section]:
+    """Number every occurrence of a repeated label in time order (verse_1, verse_2, ...)."""
+    ordered = sorted(sections, key=lambda s: s.start)
+    total = Counter(s.label for s in ordered)
+    seen: Counter[str] = Counter()
+    out = []
+    for s in ordered:
+        seen[s.label] += 1
+        label = f"{s.label}_{seen[s.label]}" if total[s.label] > 1 else s.label
+        out.append(Section(label=label, start=s.start, end=s.end))
+    return out
 
 
 def _single_section(duration: float) -> list[Section]:
@@ -97,6 +116,18 @@ def _detect_kicks(y: np.ndarray, beat_times: np.ndarray) -> list[float]:
     ]
 
 
+def _rms_curve(y: np.ndarray, peak: float | None) -> tuple[list[float], float]:
+    """Block-averaged RMS divided by `peak` (the largest block when None), and its step in s."""
+    frames = librosa.feature.rms(y=y)[0]
+    n = len(frames) // RMS_BLOCK * RMS_BLOCK
+    if n == 0:
+        return [], 0.0
+    blocks = frames[:n].reshape(-1, RMS_BLOCK).mean(axis=1)
+    top = peak if peak else float(blocks.max())
+    values = [float(min(1.0, v / top)) if top > 0 else 0.0 for v in blocks]
+    return values, RMS_BLOCK * 512 / SR
+
+
 def _compute(path: Path, use_allin1: bool) -> SongAnalysis:
     y, _ = librosa.load(path, sr=SR, mono=True)
     duration = float(len(y) / SR)
@@ -110,9 +141,11 @@ def _compute(path: Path, use_allin1: bool) -> SongAnalysis:
     tempo, beat_frames = librosa.beat.beat_track(y=y, sr=SR, units="frames")
     beat_frames = np.asarray(beat_frames, dtype=int)
     if len(beat_frames) == 0:
+        rms_values, rms_step = _rms_curve(y, None)
         return SongAnalysis(
             **base, tempo=0.0, beats=[], downbeats=[], sections=_single_section(duration),
-            energy=[], onsets=[], kicks=[], structure_source="librosa",
+            energy=[], onsets=[], kicks=[], rms=rms_values, rms_step=rms_step,
+            structure_source="librosa",
         )
     tempo = float(np.atleast_1d(tempo)[0])
     beat_times = librosa.frames_to_time(beat_frames, sr=SR)
@@ -129,6 +162,7 @@ def _compute(path: Path, use_allin1: bool) -> SongAnalysis:
     # np.split yields len(beats)+1 chunks; chunk i (i>=1) starts at beat i-1.
     peak = max(per_beat) if per_beat else 0.0
     energy = [v / peak if peak > 0 else 0.0 for v in per_beat]
+    rms_values, rms_step = _rms_curve(y, peak)
 
     onsets = librosa.onset.onset_detect(y=y, sr=SR, units="time")
 
@@ -145,6 +179,7 @@ def _compute(path: Path, use_allin1: bool) -> SongAnalysis:
     if sections is None:
         sections = _librosa_sections(y, beat_frames, beat_times, duration)
 
+    sections = unique_labels(sections)
     return SongAnalysis(
         **base,
         tempo=tempo,
@@ -154,6 +189,8 @@ def _compute(path: Path, use_allin1: bool) -> SongAnalysis:
         energy=energy,
         onsets=[float(t) for t in onsets],
         kicks=kicks,
+        rms=rms_values,
+        rms_step=rms_step,
         structure_source=source,
     )
 
@@ -274,7 +311,7 @@ def apply_corrections(a: SongAnalysis, corrections: list[Correction]) -> SongAna
     sections = [s.model_copy() for s in a.sections]
     for c in corrections:
         sections = _apply_one(sections, c)
-    return a.model_copy(update={"sections": sections})
+    return a.model_copy(update={"sections": unique_labels(sections)})
 
 
 def _mmss(t: float) -> str:
@@ -282,13 +319,30 @@ def _mmss(t: float) -> str:
     return f"{m}:{s:02d}"
 
 
-def summarize_analysis(a: SongAnalysis) -> str:
-    lines = [f"Tempo: {a.tempo:.0f} BPM, length {_mmss(a.duration)}, {len(a.beats)} beats."]
+def _part_energy(a: SongAnalysis, s: Section) -> float:
+    in_section = [e for e, b in zip(a.energy, a.beats) if s.start <= b < s.end]
+    if in_section:
+        return float(np.mean(in_section))
+    if a.rms_step <= 0:
+        return 0.0
+    lo = int(s.start / a.rms_step)
+    hi = max(lo + 1, int(np.ceil(s.end / a.rms_step)))
+    window = a.rms[lo:hi]
+    return float(np.mean(window)) if window else 0.0
+
+
+def summarize_analysis(a: SongAnalysis, song_id: str | None = None) -> str:
+    lines = []
+    if song_id:
+        lines.append(f"Song id: {song_id}")
+    lines.append(f"Tempo: {a.tempo:.0f} BPM, length {_mmss(a.duration)}, {len(a.beats)} beats.")
     lines.append(f"Parts ({a.structure_source}):")
     for s in a.sections:
-        in_section = [
-            e for e, b in zip(a.energy, a.beats) if s.start <= b < s.end
-        ]
-        avg = float(np.mean(in_section)) if in_section else 0.0
-        lines.append(f"- {s.label} {_mmss(s.start)}–{_mmss(s.end)}: mean energy {avg:.2f}")
+        attacks = sum(s.start <= t < s.end for t in a.onsets)
+        kicks = sum(s.start <= t < s.end for t in a.kicks)
+        density = attacks / (s.end - s.start) if s.end > s.start else 0.0
+        lines.append(
+            f"- {s.label} {_mmss(s.start)}–{_mmss(s.end)}: mean energy {_part_energy(a, s):.2f}, "
+            f"{density:.1f} attacks/s, {kicks} {'kick' if kicks == 1 else 'kicks'}"
+        )
     return "\n".join(lines)

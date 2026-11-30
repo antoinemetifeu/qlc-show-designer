@@ -114,7 +114,7 @@ def test_cache_write_failure_keeps_analysis(click120, tmp_path, monkeypatch):
 def test_cache_key_is_versioned(click120, tmp_path):
     from lumiere.audio.analysis import ANALYSIS_VERSION
 
-    assert ANALYSIS_VERSION == 4
+    assert ANALYSIS_VERSION == 5
     analyze_song(click120, cache_dir=tmp_path / "cache", use_allin1=False)
     names = [p.name for p in (tmp_path / "cache").iterdir()]
     assert len(names) == 1 and names[0].endswith(f"-v{ANALYSIS_VERSION}-librosa.json")
@@ -265,3 +265,65 @@ def test_kicks_on_real_music():
         pytest.skip(f"librosa example track unavailable (offline?): {exc}")
     a = analyze_song(path, use_allin1=False)
     assert 0.25 * len(a.beats) <= len(a.kicks) <= 1.1 * len(a.beats)
+
+
+def _analysis(sections, **kw):
+    from lumiere.audio.analysis import SongAnalysis
+
+    base = dict(path="x.wav", duration=sections[-1][2], tempo=0.0, beats=[], downbeats=[],
+                sections=[Section(label=n, start=a, end=b) for n, a, b in sections],
+                energy=[], onsets=[], structure_source="allin1")
+    base.update(kw)
+    return SongAnalysis(**base)
+
+
+def test_repeated_labels_are_numbered_in_time_order():
+    from lumiere.audio.analysis import unique_labels
+
+    secs = [Section(label=n, start=i, end=i + 1)
+            for i, n in enumerate(["intro", "verse", "chorus", "verse", "chorus", "bridge", "chorus"])]
+    assert [s.label for s in unique_labels(secs)] == [
+        "intro", "verse_1", "chorus_1", "verse_2", "chorus_2", "bridge", "chorus_3"]
+
+
+def test_labels_unique_after_corrections():
+    a = _analysis([("verse_1", 0, 10), ("verse_2", 10, 20), ("chorus", 20, 30)])
+    out = apply_corrections(a, [Correction(action="rename", part="verse_2", name="chorus_2")])
+    labels = [s.label for s in out.sections]
+    assert len(set(labels)) == len(labels)
+
+
+def test_analysis_labels_unique(click120, monkeypatch):
+    sections = [Section(label=n, start=i * 10.0, end=(i + 1) * 10.0) for i, n in enumerate(["verse", "chorus", "verse"])]
+    monkeypatch.setattr("lumiere.audio.structure.allin1_available", lambda: True)
+    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: ([0.0, 2.0], sections))
+    a = analyze_song(click120)
+    assert [s.label for s in a.sections] == ["verse_1", "chorus", "verse_2"]
+    from lumiere.audio.analysis import ANALYSIS_VERSION
+
+    assert ANALYSIS_VERSION == 5
+
+
+def test_summary_energy_of_beatless_part_comes_from_rms():
+    a = _analysis(
+        [("intro", 0, 10), ("main", 10, 20)], tempo=120, beats=[10.0 + i * 0.5 for i in range(20)],
+        energy=[1.0] * 20, rms=[0.5] * 10 + [1.0] * 10, rms_step=1.0,
+    )
+    s = summarize_analysis(a, song_id="demo")
+    assert "Song id: demo" in s
+    assert "- intro 0:00–0:10: mean energy 0.50" in s
+    assert "- main 0:10–0:20: mean energy 1.00" in s
+
+
+def test_summary_reports_attacks_and_kicks():
+    a = _analysis([("p", 0, 10)], tempo=120, beats=[0.0, 0.5], energy=[0.4, 0.6],
+                  onsets=[1.0, 2.0, 3.0, 4.0], kicks=[0.0, 0.5, 20.0])
+    line = summarize_analysis(a).splitlines()[-1]
+    assert "0.4 attacks/s" in line and "2 kicks" in line
+
+
+def test_beatless_song_summary_has_energy(pad10s):
+    a = analyze_song(pad10s, use_allin1=False)
+    assert a.rms and a.rms_step > 0
+    line = summarize_analysis(a).splitlines()[-1]
+    assert "mean energy 0.00" not in line

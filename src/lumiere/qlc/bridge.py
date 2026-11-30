@@ -136,3 +136,27 @@ class QlcBridge:
     async def get_function_status(self, function_id: int) -> str:
         values = await self._command("getFunctionStatus", function_id)
         return values[0] if values else "Undefined"
+
+    async def stop_all(self, wait: float = 3.0) -> int:
+        """Stop every running function and wait until none is; return how many were running.
+
+        QLC+ 5.3.1 can crash when a project is loaded while a Show is running. Never raises on
+        timeout: the caller goes on after `wait` seconds.
+        """
+        functions = await self.list_functions()
+        statuses = await asyncio.gather(*(self.get_function_status(f.id) for f in functions))
+        running = [f.id for f, st in zip(functions, statuses) if st == "Running"]
+        count = len(running)
+        if not running:
+            return 0
+        for fid in running:
+            await self.set_function_running(fid, False)
+        try:
+            async with asyncio.timeout(wait):
+                while running:
+                    await asyncio.sleep(_POLL_INTERVAL / 2)
+                    states = await asyncio.gather(*(self.get_function_status(i) for i in running))
+                    running = [i for i, st in zip(running, states) if st == "Running"]
+        except TimeoutError:
+            pass
+        return count

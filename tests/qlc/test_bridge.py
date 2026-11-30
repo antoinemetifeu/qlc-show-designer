@@ -94,3 +94,18 @@ def test_from_env(monkeypatch):
     monkeypatch.setenv("LUMIERE_QLC_PORT", "1234")
     b = QlcBridge.from_env()
     assert (b.host, b.port) == ("10.0.0.5", 1234)
+
+
+async def test_stop_all_stops_running_functions(fake_qlc):
+    fake_qlc.functions = {1: "A", 2: "B", 3: "C"}
+    fake_qlc.status = {1: "Running", 3: "Running"}
+    assert await QlcBridge(port=fake_qlc.port).stop_all() == 2
+    assert set(fake_qlc.status.values()) == {"Stopped"}
+    assert await QlcBridge(port=fake_qlc.port).stop_all() == 0
+
+
+async def test_stop_all_gives_up_after_the_timeout(fake_qlc):
+    fake_qlc.functions = {1: "A"}
+    fake_qlc.status = {1: "Running"}
+    fake_qlc.sticky = {1}
+    assert await QlcBridge(port=fake_qlc.port).stop_all(wait=0.5) == 1

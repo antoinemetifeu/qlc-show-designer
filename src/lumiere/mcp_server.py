@@ -1,57 +1,51 @@
-"""MCP server "lumiere" (stdio): rig, song analysis, demo and QLC+ control."""
+"""MCP server "lumiere" (stdio): rig, song analysis, lighting plan, build, preview and QLC+ control."""
 
 from __future__ import annotations
 
 import asyncio
 import functools
+import json
 import logging
+import re
+import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import soundfile as sf
+import yaml
 from mcp.server.mcpserver import MCPServer
 
-from lumiere import GENERATED_PREFIX
 from lumiere.audio import analysis as audio_analysis
+from lumiere.audio.analysis import Correction, SongAnalysis
+from lumiere.compile import _parts, compile_project
+from lumiere.manifest import Allocator, Manifest, reattach as manifest_reattach
+from lumiere.plan import positions as pos_mod
+from lumiere.plan.effects import describe_effects
+from lumiere.plan.schema import Plan
+from lumiere.plan.validate import format_problems, validate_plan as check_plan
+from lumiere.project import Companion
 from lumiere.qlc.bridge import FunctionInfo, QlcBridge, QlcUnavailable
-from lumiere.qlc.functions import (
-    ShowItem,
-    ShowTrack,
-    VcButton,
-    add_audio,
-    add_scene,
-    add_show,
-    add_vc_page,
-    remove_vc_page,
-)
-from lumiere.qlc.workspace import Workspace
+from lumiere.qlc.functions import ShowItem, ShowTrack, add_fixture_group, add_show
+from lumiere.qlc.workspace import Workspace, q
 from lumiere.rig.library import FixtureLibrary
-from lumiere.rig.model import RigModel, build_rig, summarize_rig
+from lumiere.rig.model import RigModel, build_rig, orientation_warnings, propose_groups, summarize_rig
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 INSTRUCTIONS = (
-    "lumiere lets you design light shows in QLC+ 5: read the rig of a QLC+ project, analyze a song "
-    "(tempo, beats, parts, energy), generate scenes, shows and virtual-console pages into a project, "
-    "load it into a running QLC+ and play it. "
+    "lumiere lets you design light shows in QLC+ 5. Workflow: read_rig (fixtures, groups, positions; "
+    "define_groups and define_positions if needed), analyze_song for each song (fix the parts with "
+    "correct_structure), list_effects, then write the lighting plan as YAML with write_plan (it is validated: "
+    "fix the problems it lists), build it into the QLC+ project, load_in_qlc, then play or preview a part. "
+    "Hand edits made in QLC+ are kept by the next build until reattach is called. "
     "Answer the user in their own language; tool output is in English — translate and explain it."
 )
 
 mcp = MCPServer("lumiere", instructions=INSTRUCTIONS)
 
-DEMO_NAME = "Demo"
-DEMO_PATH = f"{GENERATED_PREFIX}{DEMO_NAME}"
-VC_TITLE = "AI – Demo"
-
-# (name, red, green, blue, white)
-PALETTE = [
-    ("red", 255, 0, 0, 0),
-    ("blue", 0, 0, 255, 0),
-    ("amber", 255, 120, 0, 0),
-    ("white", 255, 255, 255, 255),
-    ("green", 0, 255, 0, 0),
-    ("magenta", 255, 0, 255, 0),
-]
+PREVIEW_PATH = "AI/_preview"
+PREVIEW_KEY = "_preview/show"
+NO_PLAN = "No plan yet: call write_plan first."
 
 
 def _audio_formats() -> str:
@@ -76,6 +70,8 @@ def _safe(fn):
             return f"Cannot read the QLC+ project (invalid XML): {exc}"
         except OSError as exc:
             return f"Cannot read file: {exc.filename or ''} ({exc.strerror or exc})".replace(" ()", "")
+        except ValueError as exc:  # explained errors (corrections, groups, manifest keys)
+            return str(exc)
         except Exception as exc:  # noqa: BLE001 - tool boundary
             return f"Unexpected error: {type(exc).__name__}: {exc}"
 
@@ -90,113 +86,466 @@ def _clean(text: str) -> str:
     return text.replace("|", "-")
 
 
-@_tool
-async def read_rig(project_path: str) -> str:
-    """Describe the rig of a QLC+ project (.qxw): fixtures, capabilities and groups."""
-    rig = build_rig(Path(project_path), FixtureLibrary())
-    return summarize_rig(rig)
+# --- project helpers -------------------------------------------------------------------------
 
 
-@_tool
-async def analyze_song(audio_path: str) -> str:
-    """Analyze a song (tempo, beats, parts, energy) and return a summary."""
-    result = await asyncio.to_thread(audio_analysis.analyze_song, Path(audio_path))
-    return audio_analysis.summarize_analysis(result)
+def slugify(text: str) -> str:
+    """Song id from a file stem: lowercase, spaces to `-`, only a-z, 0-9 and `-`."""
+    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    slug = re.sub(r"[^a-z0-9-]", "", ascii_text.lower().replace(" ", "-"))
+    return re.sub(r"-{2,}", "-", slug).strip("-") or "song"
 
 
-def _color_values(rig: RigModel, fixture_ids: list[int], color) -> dict[tuple[int, int], int]:
-    _, r, g, b, w = color
-    wanted = {"red": r, "green": g, "blue": b, "white": w, "dimmer": 255}
-    values: dict[tuple[int, int], int] = {}
-    for fid in fixture_ids:
-        fixture = rig.fixtures.get(fid)
-        if fixture is None:
-            continue
-        has_rgb = {"red", "green", "blue"} <= {c.kind for c in fixture.channels}
-        for idx, channel in enumerate(fixture.channels):
-            if channel.kind == "dimmer":
-                values[(fid, idx)] = 255
-            elif has_rgb and channel.kind in wanted:
-                values[(fid, idx)] = wanted[channel.kind]
-    return values
+def _project(project: str) -> Path:
+    path = Path(project).expanduser()
+    if not path.is_file():
+        raise FileNotFoundError(2, "No such file", str(path))
+    return path
 
 
-@_tool
-async def build_demo(project_path: str, audio_path: str) -> str:
-    """Build the demo in the project: scenes, a Show "AI/Demo" synced to the song, a console page."""
-    project = Path(project_path)
-    audio = Path(audio_path)
-    if not project.is_file():
-        return f"Project not found: {project_path}"
-    if not audio.is_file():
-        return f"Audio file not found: {audio_path}"
+def _audio_file(project: Path, audio: str) -> Path:
+    path = Path(audio).expanduser()
+    return path if path.is_absolute() else project.parent / path
 
-    ws = Workspace.load(project)
-    previous = ws.generated_ids()
-    ws.remove_generated()
-    remove_vc_page(ws, VC_TITLE)
-    rig = build_rig(project, FixtureLibrary())
-    song = await asyncio.to_thread(audio_analysis.analyze_song, audio)
 
-    targets: list[tuple[str, list[int]]] = [
-        (g.name or f"Group {g.id}", g.fixture_ids) for g in rig.groups if g.fixture_ids
+def _rig(project: Path) -> RigModel:
+    return build_rig(project, FixtureLibrary())
+
+
+def _positions(project: Path, rig: RigModel) -> tuple[pos_mod.Positions, bool]:
+    """The positions of the project, or the approximate defaults (second value True)."""
+    found = pos_mod.load_positions(Companion(project).positions_path)
+    return (found, False) if found is not None else (pos_mod.default_positions(rig), True)
+
+
+def _corrections(project: Path, song_id: str) -> list[Correction]:
+    path = Companion(project).corrections_path(song_id)
+    if not path.is_file():
+        return []
+    return [Correction.model_validate(c) for c in json.loads(path.read_text(encoding="utf-8"))]
+
+
+def _analyze(project: Path | None, song_id: str | None, audio: Path, corrections: bool = True) -> SongAnalysis:
+    result = audio_analysis.analyze_song(audio)
+    if corrections and project is not None and song_id:
+        found = _corrections(project, song_id)
+        if found:
+            result = audio_analysis.apply_corrections(result, found)
+    return result
+
+
+def _remember_song(project: Path, song_id: str, audio: Path) -> None:
+    companion = Companion(project)
+    known = {}
+    if companion.songs_path.is_file():
+        known = json.loads(companion.songs_path.read_text(encoding="utf-8"))
+    known[song_id] = str(audio)
+    companion.write_text(companion.songs_path, json.dumps(known, indent=2, sort_keys=True) + "\n")
+
+
+def _plan_text(project: Path) -> str | None:
+    path = Companion(project).plan_path
+    return path.read_text(encoding="utf-8") if path.is_file() else None
+
+
+def _raw_songs(raw) -> list[tuple[str, str]]:
+    songs = raw.get("songs") if isinstance(raw, dict) else None
+    if not isinstance(songs, list):
+        return []
+    return [
+        (s["id"], s["audio"]) for s in songs
+        if isinstance(s, dict) and isinstance(s.get("id"), str) and isinstance(s.get("audio"), str)
     ]
-    if not targets:
-        targets = [(f.name, [f.id]) for f in sorted(rig.fixtures.values(), key=lambda f: f.id)]
 
-    scene_ids: list[int] = []
-    scene_names: list[str] = []
-    for i, (name, ids) in enumerate(targets):
-        color = PALETTE[i % len(PALETTE)]
-        values = _color_values(rig, ids, color)
-        if not values:
+
+def _analyses_of(project: Path, raw) -> dict[str, SongAnalysis]:
+    """Analyses (with corrections) of the plan's songs whose audio file exists."""
+    out: dict[str, SongAnalysis] = {}
+    for sid, audio in _raw_songs(raw):
+        file = _audio_file(project, audio)
+        if sid in out or not file.is_file():
             continue
-        label = f"{_clean(name)} – {color[0]}"
-        scene_ids.append(add_scene(ws, label, DEMO_PATH, values, function_id=previous.pop((DEMO_PATH, label), None)))
-        scene_names.append(label)
-    if not scene_ids:
-        return "No controllable fixture found in the project: nothing was generated."
+        try:
+            out[sid] = _analyze(project, sid, file)
+        except Exception:  # noqa: BLE001 - reported by the validation as a missing analysis
+            continue
+    return out
 
-    audio_id = add_audio(
-        ws, _clean(audio.stem), DEMO_PATH, audio,
-        function_id=previous.pop((DEMO_PATH, _clean(audio.stem)), None),
-    )
-    audio_ms = round(song.duration * 1000)
-    light = ShowTrack("Light")
-    for i, section in enumerate(song.sections):
-        start = round(section.start * 1000)
-        light.items.append(
-            ShowItem(scene_ids[i % len(scene_ids)], start, max(1, round(section.end * 1000) - start))
+
+def _validate(project: Path, text: str):
+    try:
+        raw = yaml.safe_load(text) if text.strip() else None
+    except yaml.YAMLError:
+        raw = None  # reported by the validation itself
+    rig = _rig(project)
+    positions, _ = _positions(project, rig)
+    analyses = _analyses_of(project, raw)
+    return check_plan(text, rig, analyses, positions), rig, positions, analyses
+
+
+# --- rig -------------------------------------------------------------------------------------
+
+
+@_tool
+async def read_rig(project: str) -> str:
+    """Describe the rig of a QLC+ project (.qxw): fixtures, 3D positions, capabilities, groups.
+
+    Proposes groups when the project has none (not written: confirm, then define_groups) and
+    default positions for the moving heads when positions.yaml is missing.
+
+    Args:
+        project: path of the .qxw file.
+    """
+    path = _project(project)
+    rig = _rig(path)
+    lines = [summarize_rig(rig)]
+    placed = [f for f in sorted(rig.fixtures.values(), key=lambda f: f.id) if f.position_mm is not None]
+    if placed:
+        lines.append("Positions in the 3D view (mm x/y/z, rotation x/y/z in degrees):")
+        for f in placed:
+            x, y, z = f.position_mm
+            rx, ry, rz = f.rotation
+            lines.append(f"- #{f.id}: {x}/{y}/{z}, rotation {rx:g}/{ry:g}/{rz:g}")
+    hints = orientation_warnings(rig)
+    if hints:
+        lines.append("Orientation warnings:")
+        lines.extend(f"- {h}" for h in hints)
+    if not rig.groups and rig.fixtures:
+        lines.append(
+            "No fixture group in the project. Proposed groups (not written; ask the user, then call define_groups):"
         )
-    show_end = max([audio_ms] + [it.start_ms + it.duration_ms for it in light.items])
-    add_show(
-        ws, DEMO_NAME, DEMO_PATH, song.tempo or 120,
-        [ShowTrack("Audio", [ShowItem(audio_id, 0, audio_ms)]), light],
-        function_id=previous.pop((DEMO_PATH, DEMO_NAME), None),
-    )
-    add_vc_page(ws, VC_TITLE, [VcButton(n, sid) for n, sid in zip(scene_names, scene_ids)])
-    backup = ws.save(project, backup=True)
+        lines.extend(f"- {name}: {ids}" for name, ids in propose_groups(rig).items())
+    found = pos_mod.load_positions(Companion(path).positions_path)
+    if found is not None:
+        lines.append("Named positions (positions.yaml):")
+        lines.append(pos_mod.describe_positions(found))
+    elif pos_mod.moving_groups(rig):
+        lines.append(
+            f"No positions.yaml yet. Default positions ({pos_mod.APPROXIMATE}); call define_positions to save them:"
+        )
+        lines.append(pos_mod.describe_positions(pos_mod.default_positions(rig)))
+    return "\n".join(lines)
 
+
+@_tool
+async def define_groups(project: str, groups: dict[str, list[int]]) -> str:
+    """Write fixture groups into the project (after the user validated them). A backup is made first.
+
+    Args:
+        project: path of the .qxw file.
+        groups: group name -> fixture ids (as listed by read_rig).
+    """
+    path = _project(project)
+    ws = Workspace.load(path)
+    for name, ids in groups.items():
+        add_fixture_group(ws, name, list(ids))
+    backup = ws.save(path, backup=True)
     return (
-        f"Demo generated in {project.name} under {DEMO_PATH}: {len(scene_ids)} scene(s), "
-        f"{len(song.sections)} part(s), Show \"{DEMO_NAME}\" of {show_end / 1000:.1f} s "
-        f"(play \"{DEMO_PATH}/{DEMO_NAME}\"), console page \"{VC_TITLE}\".\n"
-        f"Backup of the previous project: {backup if backup else 'none'}.\n"
-        "If QLC+ has unsaved changes, they will be lost on the next load: "
-        "save them before running load_in_qlc."
+        f"{len(groups)} group(s) written to {path.name}. Backup: {backup.name if backup else 'none'}. "
+        "Reload the project in QLC+ (load_in_qlc) to see them."
     )
 
 
 @_tool
-async def load_in_qlc(project_path: str) -> str:
-    """Load the project into a running QLC+ (web access enabled with -w)."""
-    xml = Path(project_path).read_bytes()
-    bridge = QlcBridge.from_env()
+async def define_positions(project: str, positions: dict[str, dict[str, dict[str, float]]]) -> str:
+    """Write named pan/tilt positions (positions.yaml), merged over the existing ones.
+
+    When the file is missing the approximate defaults are the base. Pan and tilt are degrees from
+    the centre of the range; tilt 0 aims straight down for a hung head.
+
+    Args:
+        project: path of the .qxw file.
+        positions: position name -> group name -> {"pan": degrees, "tilt": degrees}; {} saves the defaults.
+    """
+    path = _project(project)
+    rig = _rig(path)
+    base, is_default = _positions(path, rig)
+    merged = {name: dict(table) for name, table in base.items()}
+    for name, table in positions.items():
+        for group, value in table.items():
+            merged.setdefault(name, {})[group] = pos_mod.Position.model_validate(value)
+    companion = Companion(path)
+    companion.write_text(companion.positions_path, pos_mod.dump_positions(merged))
+    note = f" Defaults are {pos_mod.APPROXIMATE}." if is_default else ""
+    return f"Saved {len(merged)} position(s).{note}\n{pos_mod.describe_positions(merged)}"
+
+
+# --- songs -----------------------------------------------------------------------------------
+
+
+@_tool
+async def analyze_song(audio: str, project: str | None = None) -> str:
+    """Analyze a song: tempo, parts with energy, attack density and kicks, and its song id.
+
+    With `project`, the structure corrections saved for the song are applied and the song id
+    (file name, slugified) is the one to use in the plan.
+
+    Args:
+        audio: path of the audio file (relative to the project folder when `project` is given).
+        project: path of the .qxw file (optional).
+    """
+    if project is None:
+        result = await asyncio.to_thread(audio_analysis.analyze_song, Path(audio))
+        return audio_analysis.summarize_analysis(result)
+    proj = _project(project)
+    file = _audio_file(proj, audio)
+    song_id = slugify(file.stem)
+    result = await asyncio.to_thread(_analyze, proj, song_id, file)
+    _remember_song(proj, song_id, file)
+    return audio_analysis.summarize_analysis(result, song_id)
+
+
+def _song_audio(project: Path, song_id: str) -> Path:
+    text = _plan_text(project)
+    try:
+        raw = yaml.safe_load(text) if text else None
+    except yaml.YAMLError:
+        raw = None
+    for sid, audio in _raw_songs(raw):
+        if sid == song_id:
+            return _audio_file(project, audio)
+    songs = Companion(project).songs_path
+    known = json.loads(songs.read_text(encoding="utf-8")) if songs.is_file() else {}
+    if song_id in known:
+        return Path(known[song_id])
+    raise ValueError(f"Unknown song '{song_id}': call analyze_song with the project first.")
+
+
+@_tool
+async def correct_structure(project: str, song_id: str, corrections: list[dict]) -> str:
+    """Correct the parts of a song; corrections are saved and applied by every later analysis.
+
+    Each correction is {"action": ..., "part": label, ...}: "move_start" (time), "rename" (name),
+    "merge_with_next", "split" (time and name of the new second part). An empty list removes all
+    corrections of the song.
+
+    Args:
+        project: path of the .qxw file.
+        song_id: song id given by analyze_song.
+        corrections: new corrections, applied after the saved ones.
+    """
+    proj = _project(project)
+    companion = Companion(proj)
+    audio = _song_audio(proj, song_id)
+    path = companion.corrections_path(song_id)
+    base = await asyncio.to_thread(_analyze, proj, song_id, audio, False)
+    if not corrections:
+        path.unlink(missing_ok=True)
+        return "Corrections removed.\n" + audio_analysis.summarize_analysis(base, song_id)
+    everything = _corrections(proj, song_id) + [Correction.model_validate(c) for c in corrections]
+    result = audio_analysis.apply_corrections(base, everything)  # raises with the valid parts listed
+    companion.write_text(path, json.dumps([c.model_dump(exclude_none=True) for c in everything], indent=2) + "\n")
+    return audio_analysis.summarize_analysis(result, song_id)
+
+
+@_tool
+async def list_effects() -> str:
+    """List the effects a plan layer can use, with their parameters."""
+    return describe_effects()
+
+
+# --- plan ------------------------------------------------------------------------------------
+
+
+@_tool
+async def get_plan(project: str) -> str:
+    """Return the current lighting plan (YAML) of the project.
+
+    Args:
+        project: path of the .qxw file.
+    """
+    return _plan_text(_project(project)) or NO_PLAN
+
+
+@_tool
+async def write_plan(project: str, yaml_text: str) -> str:
+    """Validate a lighting plan (YAML) and save it; nothing is written when there are errors.
+
+    Args:
+        project: path of the .qxw file.
+        yaml_text: the whole plan as YAML (version, show, palette, rules, songs).
+    """
+    path = _project(project)
+    problems, *_ = await asyncio.to_thread(_validate, path, yaml_text)
+    if any(p.severity == "error" for p in problems):
+        return "Plan not saved.\n" + format_problems(problems)
+    companion = Companion(path)
+    companion.write_text(companion.plan_path, yaml_text if yaml_text.endswith("\n") else yaml_text + "\n")
+    warnings = [p for p in problems if p.severity == "warning"]
+    return "Plan saved." + (f"\n{format_problems(warnings)}" if warnings else "")
+
+
+@_tool
+async def validate_plan(project: str) -> str:
+    """Validate the saved plan against the rig, the songs and the positions.
+
+    Args:
+        project: path of the .qxw file.
+    """
+    path = _project(project)
+    text = _plan_text(path)
+    if text is None:
+        return NO_PLAN
+    problems, *_ = await asyncio.to_thread(_validate, path, text)
+    return format_problems(problems)
+
+
+def _drop_preview(project: Path) -> None:
+    """Remove the temporary preview Show so it never mixes with a build."""
+    companion = Companion(project)
+    manifest = Manifest.load(companion.manifest_path)
+    ws = Workspace.load(project)
+    changed = False
+    for el in ws.engine.findall(q("Function")):
+        if el.get("Path") == PREVIEW_PATH:
+            ws.remove_function(int(el.get("ID")))
+            changed = True
+    if changed:
+        ws.save(project, backup=False)
+    if manifest.entries.pop(PREVIEW_KEY, None) is not None:
+        manifest.save(companion.manifest_path)
+
+
+@_tool
+async def build(project: str) -> str:
+    """Compile the saved plan into the QLC+ project: one Show per song (audio and lights).
+
+    Stable ids: building again only rewrites what changed in the plan; functions edited by hand
+    in QLC+ are kept (detached) until reattach.
+
+    Args:
+        project: path of the .qxw file.
+    """
+    path = _project(project)
+    text = _plan_text(path)
+    if text is None:
+        return NO_PLAN
+    problems, rig, positions, analyses = await asyncio.to_thread(_validate, path, text)
+    if any(p.severity == "error" for p in problems):
+        return "Plan has errors; fix them with write_plan, nothing was built.\n" + format_problems(problems)
+    plan = Plan.model_validate(yaml.safe_load(text))
+    _drop_preview(path)
+    report = await asyncio.to_thread(
+        compile_project, path, plan, rig, analyses, positions, library=FixtureLibrary()
+    )
+    lines = [report.text()]
+    if not Companion(path).positions_path.is_file() and pos_mod.moving_groups(rig):
+        lines.append(f"positions.yaml is missing: default positions were used ({pos_mod.APPROXIMATE}).")
+    lines.append(
+        "Next: load_in_qlc to try it (unsaved changes in QLC+ are replaced, so save them first). "
+        "To keep hand edits made in QLC+ for the next build, save with Cmd+S in QLC+ before building again."
+    )
+    return "\n".join(lines)
+
+
+@_tool
+async def reattach(project: str, keys: list[str]) -> str:
+    """Let the next build overwrite elements edited or deleted by hand in QLC+.
+
+    Args:
+        project: path of the .qxw file.
+        keys: manifest keys as listed by build (e.g. "anthem/show"), or ["all"].
+    """
+    path = _project(project)
+    companion = Companion(path)
+    manifest = Manifest.load(companion.manifest_path)
+    manifest_reattach(manifest, "all" if keys == ["all"] else list(keys))
+    companion.dir.mkdir(parents=True, exist_ok=True)
+    manifest.save(companion.manifest_path)
+    pending = [k for k, e in [*manifest.entries.items(), *manifest.pages.items()] if e.reattach_pending]
+    return f"{len(pending)} element(s) will be regenerated by the next build: call build."
+
+
+# --- QLC+ ------------------------------------------------------------------------------------
+
+
+async def _load(bridge: QlcBridge, project: Path) -> tuple[int, int]:
+    """Stop what runs (QLC+ 5.3.1 can crash otherwise), load the project; return (stopped, functions)."""
+    xml = project.read_bytes()
+    stopped = await bridge.stop_all()
     await bridge.load_project(xml)
-    count = len(await bridge.list_functions())
-    plural = "function" if count == 1 else "functions"
+    return stopped, len(await bridge.list_functions())
+
+
+@_tool
+async def preview(project: str, song_id: str, part: str) -> str:
+    """Play one part of a built song, lights only, from a temporary Show "AI/_preview/...".
+
+    The preview replaces the previous one and is removed by the next build. Use stop to end it.
+
+    Args:
+        project: path of the .qxw file.
+        song_id: song id of the plan.
+        part: part key as written in the plan (label or "start-end" seconds).
+    """
+    path = _project(project)
+    text = _plan_text(path)
+    if text is None:
+        return NO_PLAN
+    plan = Plan.model_validate(yaml.safe_load(text))
+    song = next((s for s in plan.songs if s.id == song_id), None)
+    if song is None:
+        return f"Unknown song '{song_id}'. Songs in the plan: {', '.join(s.id for s in plan.songs)}."
+    analysis = await asyncio.to_thread(_analyze, path, song_id, _audio_file(path, song.audio))
+    spans = {key: (t0, t1) for t0, t1, key, _ in _parts(song, analysis, lambda m: None)}
+    if part not in spans:
+        return f"Unknown part '{part}' in song '{song_id}'. Parts: {', '.join(spans) or 'none'}."
+    t0, t1 = round(spans[part][0] * 1000), round(spans[part][1] * 1000)
+
+    companion = Companion(path)
+    manifest = Manifest.load(companion.manifest_path)
+    ws = Workspace.load(path)
+    entry = manifest.entries.get(f"{song_id}/show")
+    show = ws.function_element(entry.function_id) if entry else None
+    if show is None:
+        return f"Song '{song_id}' is not built yet: call build first."
+    tracks = []
+    for track in show.findall(q("Track")):
+        if track.get("Name") == "Audio":
+            continue
+        items = []
+        for sf_ in track.findall(q("ShowFunction")):
+            start, dur = int(sf_.get("StartTime", "0")), int(sf_.get("Duration", "0"))
+            end = min(start + dur, t1)
+            if end > t0 and start < t1:
+                items.append(ShowItem(int(sf_.get("ID")), max(start, t0) - t0, end - max(start, t0)))
+        if items:
+            tracks.append(ShowTrack(track.get("Name", ""), items))
+    if not tracks:
+        return f"Nothing to preview in part '{part}': no light item overlaps it."
+    for el in ws.engine.findall(q("Function")):
+        if el.get("Path") == PREVIEW_PATH:
+            ws.remove_function(int(el.get("ID")))
+    fid = Allocator(ws, manifest).id_for(PREVIEW_KEY)
+    bpm = float(show.find(q("TimeDivision")).get("BPM", "120"))
+    name = _clean(f"{song_id}-{part}")
+    add_show(ws, name, PREVIEW_PATH, bpm, tracks, function_id=fid)
+    manifest.record(PREVIEW_KEY, ws.function_element(fid))
+    ws.save(path, backup=False)
+    companion.dir.mkdir(parents=True, exist_ok=True)
+    manifest.save(companion.manifest_path)
+
+    bridge = QlcBridge.from_env()
+    await _load(bridge, path)
+    await bridge.set_function_running(fid, True)
     return (
-        f"Project loaded into QLC+ ({count} {plural}). "
+        f"Previewing {song_id} / {part} ({(t1 - t0) / 1000:.1f} s, lights only) as "
+        f"\"{PREVIEW_PATH}/{name}\". Call stop to end it."
+    )
+
+
+@_tool
+async def load_in_qlc(project: str) -> str:
+    """Load the project into a running QLC+ (web access enabled with -w); running functions are stopped first.
+
+    Args:
+        project: path of the .qxw file.
+    """
+    stopped, count = await _load(QlcBridge.from_env(), _project(project))
+    plural = "function" if count == 1 else "functions"
+    note = f" Stopped {stopped} running function(s) first." if stopped else ""
+    return (
+        f"Project loaded into QLC+ ({count} {plural}).{note} "
         "Warning: QLC+ keeps the file name it was started with — do not save with Cmd+S unless it "
         "is this same project; otherwise restart QLC+ with -o <project> -w."
     )
@@ -245,13 +594,16 @@ async def _set_running(function_name: str, running: bool) -> str:
 
 @_tool
 async def play(function_name: str) -> str:
-    """Start a QLC+ function by name (e.g. "AI/Demo/Demo" or "Demo"), or by numeric id."""
+    """Start a QLC+ function by name (e.g. "AI/anthem/Anthem" or "Anthem"), or by numeric id."""
     return await _set_running(function_name, True)
 
 
 @_tool
-async def stop(function_name: str) -> str:
-    """Stop a QLC+ function by name (or numeric id)."""
+async def stop(function_name: str = "") -> str:
+    """Stop a QLC+ function by name (or numeric id); with no name, stop every running function."""
+    if not function_name.strip():
+        stopped = await QlcBridge.from_env().stop_all()
+        return f"Stopped {stopped} running function(s)."
     return await _set_running(function_name, False)
 
 

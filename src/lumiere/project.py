@@ -22,6 +22,11 @@ class Companion:
     def positions_path(self) -> Path:
         return self.dir / "positions.yaml"
 
+    @property
+    def songs_path(self) -> Path:
+        """Song id -> audio file, remembered by analyze_song."""
+        return self.dir / "songs.json"
+
     def corrections_path(self, song_id: str) -> Path:
         return self.dir / "corrections" / f"{song_id}.json"
 

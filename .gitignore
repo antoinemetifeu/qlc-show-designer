@@ -4,3 +4,4 @@ __pycache__/
 .lumiere/
 *.bak.qxw
 .DS_Store
+*.lumiere/

@@ -13,8 +13,12 @@ from lumiere.plan.effects import COLOR_CAPS, EFFECTS
 from lumiere.plan.schema import Layer, Part, Plan, Song
 from lumiere.rig.model import RigModel
 
+ABSOLUTE_STROBE_MAX_HZ = 20.0
+"""Photosensitivity safety ceiling: no plan may strobe faster, whatever `rules` say."""
+
+_UNQUOTED_HEX = re.compile(r"[:\-\[,]\s*(#[0-9a-fA-F]{3,8})\b")
 _RANGE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*$")
-_UNION_TAGS = {"float", "str", "int", "list[str]"}
+_UNION_TAGS = {"float", "str", "int", "list[str]", "bool"}
 _UNION_HELP = {
     "groups": "expected a list of group names or `all`",
     "at": "expected a time in seconds, `start`, `end` or `first_downbeat`",
@@ -80,6 +84,8 @@ def _pydantic_problems(exc: ValidationError, raw: dict) -> list[Problem]:
             msg = f"`{err.get('input')}` must be a whole number"
         elif t == "float_parsing":
             msg = f"`{err.get('input')}` must be a number"
+        elif t == "string_type" and "palette" in loc:
+            msg = "must be text; hex colours must be quoted in YAML, e.g. \"#ff3000\""
         elif t in ("string_type", "list_type", "dict_type", "model_type"):
             msg = f"has the wrong type: {err['msg'].lower()}"
         else:
@@ -162,8 +168,10 @@ def _check_layer(c: _Ctx, where: str, gname: str, layer: Layer, an: SongAnalysis
         if p is None:
             known = ", ".join(spec.params) or "none"
             c.add("error", pw, f"unknown parameter `{name}` for `{layer.effect}` (parameters: {known})")
-        elif p.kind == "number" and not isinstance(value, (int, float)):
+        elif p.kind == "number" and (isinstance(value, bool) or not isinstance(value, (int, float))):
             c.add("error", pw, f"`{name}` must be a number, got `{value}`")
+        elif p.kind == "number" and not p.in_bounds(value):
+            c.add("error", pw, f"`{name}` must be {p.bounds_text()}, got {value:g}")
         elif p.kind == "choice" and value not in p.choices:
             c.add("error", pw, f"`{value}` is not valid for `{name}`; choose one of: {', '.join(p.choices)}")
         elif p.kind == "colors":
@@ -181,14 +189,17 @@ def _check_layer(c: _Ctx, where: str, gname: str, layer: Layer, an: SongAnalysis
         c.add("error", where, "`color_cycle` needs a `colors` parameter (a list of colours)")
     if layer.effect == "strobe":
         hz = layer.params.get("hz", spec.params["hz"].default)
-        if isinstance(hz, (int, float)):
-            if hz <= 0:
-                c.add("error", f"{where}.params.hz", "`hz` must be greater than 0")
-            elif hz > rules.strobe_max_hz:
-                c.add(
-                    "warning", f"{where}.params.hz",
-                    f"strobe at {hz:g} Hz exceeds rules.strobe_max_hz; it will be capped to {rules.strobe_max_hz:g} Hz",
-                )
+        limit = min(rules.strobe_max_hz, ABSOLUTE_STROBE_MAX_HZ) if rules.strobe_max_hz > 0 else ABSOLUTE_STROBE_MAX_HZ
+        if isinstance(hz, (int, float)) and not isinstance(hz, bool) and hz > limit:
+            why = (
+                f"the absolute safety limit of {ABSOLUTE_STROBE_MAX_HZ:g} Hz"
+                if hz > ABSOLUTE_STROBE_MAX_HZ
+                else "rules.strobe_max_hz"
+            )
+            c.add(
+                "warning", f"{where}.params.hz",
+                f"strobe at {hz:g} Hz exceeds {why}; it will be capped to {limit:g} Hz",
+            )
 
 
 def _check_part_keys(c: _Ctx, sid: str, song: Song, an: SongAnalysis) -> None:
@@ -233,6 +244,8 @@ def _check_part(c: _Ctx, sid: str, key: str, part: Part, an: SongAnalysis | None
         _check_layer(c, where, gname, layer, an)
     for i, acc in enumerate(part.accents):
         where = f"{base}.accents[{i}]"
+        if acc.effect in c.plan.rules.avoid:
+            c.add("error", where, f"accent effect `{acc.effect}` is listed in rules.avoid")
         if acc.groups != "all":
             for g in acc.groups:
                 if g not in c.groups:
@@ -247,6 +260,21 @@ def _check_part(c: _Ctx, sid: str, key: str, part: Part, an: SongAnalysis | None
         c.add("warning", f"{base}.transition", "a `fade` transition with 0 beats behaves like a `cut`")
 
 
+def _unquoted_hex(text: str) -> list[Problem]:
+    out = []
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.lstrip().startswith("#"):
+            continue
+        bare = re.sub(r"\"[^\"]*\"|'[^']*'", '""', line)
+        for m in _UNQUOTED_HEX.finditer(bare):
+            out.append(Problem(
+                "error", "plan",
+                f"line {n}: `{m.group(1)}` must be quoted in YAML (\"{m.group(1)}\"); "
+                "unquoted it is read as a comment",
+            ))
+    return out
+
+
 def validate_plan(
     plan_data: dict | str,
     rig: RigModel,
@@ -255,6 +283,9 @@ def validate_plan(
 ) -> list[Problem]:
     raw = plan_data
     if isinstance(plan_data, str):
+        bad = _unquoted_hex(plan_data)
+        if bad:
+            return bad
         try:
             raw = yaml.safe_load(plan_data)
         except yaml.YAMLError as e:
@@ -270,6 +301,13 @@ def validate_plan(
         return _pydantic_problems(e, raw)
 
     c = _Ctx(plan, rig, positions)
+    max_hz = plan.rules.strobe_max_hz
+    if max_hz <= 0 or max_hz > ABSOLUTE_STROBE_MAX_HZ:
+        c.add(
+            "error", "rules.strobe_max_hz",
+            f"`strobe_max_hz` must be above 0 and at most {ABSOLUTE_STROBE_MAX_HZ:g} Hz "
+            f"(photosensitivity safety limit), got {max_hz:g}",
+        )
     for name, value in plan.palette.items():
         try:
             parse_color(name, plan.palette)

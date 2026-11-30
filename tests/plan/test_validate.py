@@ -264,3 +264,65 @@ def test_format_problems():
     assert lines[0] == "1 error(s), 1 warning(s)"
     assert lines[1] == "- [error] songs.song-1.parts.chorus_1.groups.Back: group `Back` cannot move (hint: try `chase`)"
     assert lines[2] == "- [warning] songs.song-1: heads up"
+
+
+def test_unquoted_hex_in_yaml_text(rock_rig):
+    for text in ("palette:\n  main: #ff3000\n", "a:\n  color: #ff0000\n", "params: {colors: [red, #00ff00]}\n"):
+        probs = check(text, rock_rig)
+        assert probs and probs[0].severity == "error"
+        assert "must be quoted" in probs[0].message and "line" in probs[0].message
+    assert check(PLAN.read_text().replace('"#ff3000"', "#ff3000"), rock_rig)[0].message.startswith("line")
+
+
+def test_quoted_hex_and_comments_not_flagged(rock_rig):
+    text = PLAN.read_text() + "\n# note: use #ff0000 here\n"
+    assert check(text, rock_rig) == []
+
+
+def test_palette_none_gets_quote_hint(raw, rock_rig):
+    raw["palette"]["main"] = None
+    [p] = check(raw, rock_rig)
+    assert "quoted" in p.message
+
+
+def test_strobe_max_hz_ceiling(raw, rock_rig):
+    raw["rules"]["strobe_max_hz"] = 50
+    [p] = only(check(raw, rock_rig), "error")
+    assert p.where == "rules.strobe_max_hz" and "20" in p.message
+    raw["rules"]["strobe_max_hz"] = 0
+    assert only(check(raw, rock_rig), "error")
+
+
+def test_strobe_hz_above_absolute_limit_warns(raw, rock_rig):
+    raw["rules"]["strobe_max_hz"] = 20
+    part(raw, "chorus")["groups"]["Strobe"]["params"]["hz"] = 30
+    [p] = check(raw, rock_rig)
+    assert p.severity == "warning" and "safety limit" in p.message and "capped to 20" in p.message
+
+
+def test_avoid_applies_to_accents(raw, rock_rig):
+    raw["rules"]["avoid"] = ["blackout"]
+    [p] = only(check(raw, rock_rig), "error")
+    assert "accents[0]" in p.where and "blackout" in p.message
+
+
+@pytest.mark.parametrize("effect,param,value", [
+    ("chase", "division", 0), ("sweep", "bars", 0), ("color_cycle", "beats_per_color", 0),
+    ("fade", "beats", -1), ("flash", "length", 0), ("sweep", "amplitude", 270),
+    ("strobe", "hz", 0), ("pulse", "low", 150), ("chase", "background", -5),
+    ("pulse", "decay", 0), ("chase", "division", True),
+])
+def test_param_bounds(raw, rock_rig, effect, param, value):
+    params = {param: value}
+    if effect == "color_cycle":
+        params["colors"] = ["red"]
+    group = {"sweep": "Lyres", "strobe": "Strobe"}.get(effect, "Contres")
+    part(raw, "verse")["groups"] = {group: {"effect": effect, "params": params}}
+    probs = only(check(raw, rock_rig), "error")
+    assert any(p.where.endswith(f"params.{param}") for p in probs), probs
+
+
+def test_param_valid_boundaries(raw, rock_rig):
+    part(raw, "verse")["groups"] = {"Contres": {"effect": "chase", "params": {"division": 0.25, "background": 100}},
+                                    "Lyres": {"effect": "sweep", "params": {"amplitude": 180, "bars": 1}}}
+    assert check(raw, rock_rig) == []

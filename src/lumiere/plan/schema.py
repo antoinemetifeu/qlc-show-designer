@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 
 class _Model(BaseModel):
@@ -42,7 +42,7 @@ class Layer(_Model):
     intensity: int | None = Field(None, ge=0, le=100)
     position: str | None = None
     sync: Sync = "beat"
-    params: dict[str, float | str | list[str]] = {}
+    params: dict[str, StrictBool | float | str | list[str]] = {}
 
 
 class Accent(_Model):

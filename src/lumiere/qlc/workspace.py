@@ -51,6 +51,48 @@ class Workspace:
         ids = [int(f.get("ID", "-1")) for f in self._function_elements()]
         return max(ids) + 1 if ids else 0
 
+    def next_free_id(self, reserved: set[int]) -> int:
+        """max(ids in use, reserved) + 1: deterministic and never reuses a recorded id."""
+        used = {int(f.get("ID", "-1")) for f in self._function_elements()} | set(reserved)
+        return max(used) + 1 if used else 0
+
+    def function_element(self, function_id: int) -> ET.Element | None:
+        for f in self._function_elements():
+            if f.get("ID") == str(function_id):
+                return f
+        return None
+
+    def vc_page_by_id(self, widget_id: int) -> ET.Element | None:
+        """The top-level virtual-console page (Frame) holding the widget with this ID.
+
+        Generated pages have no ID of their own: they are tracked by their first button.
+        """
+        vc = self.root.find(q("VirtualConsole"))
+        if vc is None:
+            return None
+        for frame in vc.findall(q("Frame")):
+            if frame.get("ID") == str(widget_id) or any(
+                c.get("ID") == str(widget_id) for c in frame if c.tag != q("Frame")
+            ):
+                return frame
+        return None
+
+    def remove_vc_page_by_id(self, widget_id: int) -> bool:
+        vc = self.root.find(q("VirtualConsole"))
+        page = self.vc_page_by_id(widget_id)
+        if vc is None or page is None:
+            return False
+        vc.remove(page)
+        return True
+
+    def remove_function(self, function_id: int) -> bool:
+        f = self.function_element(function_id)
+        if f is None:
+            return False
+        self.engine.remove(f)
+        self.audio_sources.pop(f, None)
+        return True
+
     def functions(self) -> list[tuple[int, str, str]]:
         out = []
         for f in self._function_elements():

@@ -29,6 +29,15 @@ venir de l'outil (le skill), pas de l'utilisateur.
 - Boucle de travail itérative : analyse → intention présentée → validation → construction
   → chargement dans QLC+ → lecture → retouches en langage naturel.
 - Tout tourne en local, sans matériel lumière (visualisation dans QLC+).
+- **Tout genre, tout spectacle** : l'outil ne se limite à aucun style (rock, électro,
+  classique, jazz, chanson, musiques du monde, genre inconnu…) ni à aucun type de
+  spectacle (concert, set DJ, théâtre, danse, conférence, mariage, festival…).
+- **Dynamique au choix** : l'utilisateur peut préciser la dynamique voulue (suivre la
+  musique, retenue, montée progressive, fort contraste, ou sa propre description) ;
+  sans précision, l'agent en propose une et la dit.
+- **Langues** : le serveur MCP (noms d'outils, descriptions, sorties, messages
+  d'erreur, clés du plan lumière, vocabulaire d'effets) et le skill sont **en anglais**.
+  L'agent, lui, parle et explique dans **la langue de l'utilisateur**.
 
 ## 3. Non-objectifs (pour l'instant)
 
@@ -254,9 +263,14 @@ de beats bruts).
 - **Principes de design lumière** : contraste et retenue, dramaturgie, usage des
   couleurs, des blackouts et des strobes, lisibilité de l'artiste (face), ne pas tout
   donner dès le premier titre, cohérence de palette sur un concert.
-- **Fiches par style** : rock, metal, pop, électro, hip-hop, jazz/acoustique, chanson.
+- **Méthode générique d'abord** : déduire énergie, densité, tempo et structure de
+  l'analyse pour n'importe quel style, y compris inconnu ; puis **fiches indicatives**
+  par genre (une vingtaine) et **par type de spectacle**.
+- **Dynamiques** : traduction de chaque mode de dynamique en niveaux et densité
+  d'effets par partie et sur une soirée.
 - **Lexique** pour un utilisateur non spécialiste.
 - Sécurité photosensible.
+- Rédigé en anglais ; l'agent répond dans la langue de l'utilisateur.
 
 ## 8. Expérience type
 
@@ -295,6 +309,8 @@ de beats bruts).
 - Pas de pilotage en direct par l'IA pendant le concert.
 - Retouches manuelles dans QLC+ : détectées et protégées (élément « détaché »),
   réattachables sur demande (option B).
+- Tout genre musical et tout type de spectacle ; dynamique précisable par l'utilisateur.
+- MCP et skill en anglais ; l'agent s'adapte à la langue de l'utilisateur.
 
 ## 11. Choix de Claude (à vérifier par l'utilisateur)
 

@@ -1,8 +1,8 @@
-"""Skip guard: is the real QLC+ fixture library reachable (installed, or via LUMIERE_FIXTURE_DIRS)?"""
+"""Skip guard: is the real QLC+ fixture library reachable (installed, or via QSD_FIXTURE_DIRS)?"""
 
 from pathlib import Path
 
-from lumiere.rig.library import FixtureLibrary, default_fixture_dirs
+from qlc_show_designer.rig.library import FixtureLibrary, default_fixture_dirs
 
 
 def real_library_dir() -> Path | None:

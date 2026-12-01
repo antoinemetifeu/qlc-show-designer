@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from lumiere._xml import child_text, local
+from qlc_show_designer._xml import child_text, local
 
 _COLORS = {"red", "green", "blue", "white", "amber", "uv", "cyan", "magenta", "yellow"}
 

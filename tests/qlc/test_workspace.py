@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from lumiere.qlc.functions import ShowItem, ShowTrack, VcButton, add_audio, add_scene, add_show, add_vc_page
-from lumiere.qlc.workspace import Workspace, q
+from qlc_show_designer.qlc.functions import ShowItem, ShowTrack, VcButton, add_audio, add_scene, add_show, add_vc_page
+from qlc_show_designer.qlc.workspace import Workspace, q
 
 
 @pytest.fixture
@@ -154,7 +154,7 @@ def test_backup_suffix_when_name_exists(reference, tmp_path, monkeypatch):
         def now(cls, tz=None):
             return cls(2026, 1, 2, 3, 4, 5)
 
-    monkeypatch.setattr("lumiere.qlc.workspace.datetime", Frozen)
+    monkeypatch.setattr("qlc_show_designer.qlc.workspace.datetime", Frozen)
     p = tmp_path / "p.qxw"
     shutil.copy(reference, p)
     ws = Workspace.load(p)

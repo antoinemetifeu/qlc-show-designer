@@ -37,7 +37,7 @@ def build(spec, grid):
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE Workspace>
 <Workspace xmlns="http://www.qlcplus.org/Workspace" CurrentWindow="FIXANDFUNC">
- <Creator><Name>Q Light Controller Plus</Name><Version>5.3.1</Version><Author>lumiere</Author></Creator>
+ <Creator><Name>Q Light Controller Plus</Name><Version>5.3.1</Version><Author>qlc-show-designer</Author></Creator>
  <Engine>
 {chr(10).join(fx)}
 {chr(10).join(grp)}

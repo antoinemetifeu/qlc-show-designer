@@ -1,5 +1,5 @@
 [project]
-name = "lumiere"
+name = "qlc-show-designer"
 version = "0.1.0"
 description = "MCP server and tools to design concert light shows in QLC+ 5"
 authors = [
@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.scripts]
-lumiere-mcp = "lumiere.mcp_server:main"
+qlc-show-designer-mcp = "qlc_show_designer.mcp_server:main"
 
 [project.optional-dependencies]
 structure = [

@@ -1,4 +1,4 @@
 def test_version():
-    import lumiere
+    import qlc_show_designer
 
-    assert lumiere.__version__ == "0.1.0"
+    assert qlc_show_designer.__version__ == "0.1.0"

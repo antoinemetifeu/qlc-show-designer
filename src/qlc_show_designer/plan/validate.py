@@ -8,11 +8,11 @@ from typing import Any, Literal
 import yaml
 from pydantic import ValidationError
 
-from lumiere.audio.analysis import SongAnalysis
-from lumiere.plan.colors import parse_color
-from lumiere.plan.effects import COLOR_CAPS, EFFECTS
-from lumiere.plan.schema import Layer, Part, Plan, Song
-from lumiere.rig.model import RigModel
+from qlc_show_designer.audio.analysis import SongAnalysis
+from qlc_show_designer.plan.colors import parse_color
+from qlc_show_designer.plan.effects import COLOR_CAPS, EFFECTS
+from qlc_show_designer.plan.schema import Layer, Part, Plan, Song
+from qlc_show_designer.rig.model import RigModel
 
 ABSOLUTE_STROBE_MAX_HZ = 20.0
 """Photosensitivity safety ceiling: no plan may strobe faster, whatever `rules` say."""
@@ -196,7 +196,7 @@ def _check_layer(
         c.add(
             "warning", where,
             f"cannot check `{layer.effect}` on group `{gname}`: fixture definitions not found "
-            "(set LUMIERE_FIXTURE_DIRS)",
+            "(set QSD_FIXTURE_DIRS)",
         )
     if not c.caps_ok(gname, spec.requires):
         runnable = False

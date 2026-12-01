@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from lumiere.plan.schema import Position
-from lumiere.render import BASE_COLORS, look_values, parse_color, scale_intensity
-from lumiere.rig.fixture_def import Capability, ChannelDef, FixtureDef, parse_fixture_def
-from lumiere.rig.model import Fixture
+from qlc_show_designer.plan.schema import Position
+from qlc_show_designer.render import BASE_COLORS, look_values, parse_color, scale_intensity
+from qlc_show_designer.rig.fixture_def import Capability, ChannelDef, FixtureDef, parse_fixture_def
+from qlc_show_designer.rig.model import Fixture
 from real_library import real_library_dir
 
 QXF = Path(__file__).parent / "data" / "qxf"

@@ -1,4 +1,4 @@
-from lumiere.rig.fixture_def import parse_fixture_def
+from qlc_show_designer.rig.fixture_def import parse_fixture_def
 
 
 def test_cmy_not_dimmer(qxf):
@@ -23,8 +23,8 @@ def test_rock_rig_positions_and_caps(rock_rig):
 
 
 def test_cmy_capability_and_wheel_without_slots(qxf, tmp_path):
-    from lumiere.rig.library import FixtureLibrary
-    from lumiere.rig.model import build_rig
+    from qlc_show_designer.rig.library import FixtureLibrary
+    from qlc_show_designer.rig.model import build_rig
 
     qxw = tmp_path / "p.qxw"
     qxw.write_text(

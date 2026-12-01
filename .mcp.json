@@ -1,1 +1,1 @@
-{"mcpServers": {"lumiere": {"command": "uv", "args": ["run", "lumiere-mcp"]}}}
+{"mcpServers": {"qlc-show-designer": {"command": "uv", "args": ["run", "qlc-show-designer-mcp"]}}}

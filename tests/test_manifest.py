@@ -3,13 +3,13 @@ from pathlib import Path
 
 import pytest
 
-from lumiere.manifest import (
+from qlc_show_designer.manifest import (
     Allocator, Manifest, fingerprint, prepare_rebuild, reattach, reconcile,
 )
-from lumiere.qlc.functions import (
+from qlc_show_designer.qlc.functions import (
     ChaserStep, ShowItem, ShowTrack, VcButton, add_chaser, add_scene, add_show, add_vc_page,
 )
-from lumiere.qlc.workspace import Workspace, q
+from qlc_show_designer.qlc.workspace import Workspace, q
 
 
 @pytest.fixture

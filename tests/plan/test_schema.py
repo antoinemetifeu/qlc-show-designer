@@ -4,8 +4,8 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from lumiere.plan import colors, effects
-from lumiere.plan.schema import Plan
+from qlc_show_designer.plan import colors, effects
+from qlc_show_designer.plan.schema import Plan
 
 PLAN = Path(__file__).parent.parent / "data" / "plans" / "rock_simple.yaml"
 
@@ -58,6 +58,6 @@ def test_parse_color():
 
 
 def test_default_strobe_cap_is_four_hz():
-    from lumiere.plan.schema import Rules
+    from qlc_show_designer.plan.schema import Rules
 
     assert Rules().strobe_max_hz == 4

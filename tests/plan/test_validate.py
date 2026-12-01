@@ -4,10 +4,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from lumiere.audio.analysis import SongAnalysis
-from lumiere.audio.structure import Section
-from lumiere.plan.schema import Position
-from lumiere.plan.validate import Problem, format_problems, validate_plan
+from qlc_show_designer.audio.analysis import SongAnalysis
+from qlc_show_designer.audio.structure import Section
+from qlc_show_designer.plan.schema import Position
+from qlc_show_designer.plan.validate import Problem, format_problems, validate_plan
 
 PLAN = Path(__file__).parent.parent / "data" / "plans" / "rock_simple.yaml"
 POSITIONS = {"audience": {"Lyres": Position(pan=0, tilt=-30)}, "sky": {"Lyres": Position(pan=0, tilt=60)}}

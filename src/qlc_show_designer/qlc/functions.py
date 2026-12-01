@@ -9,8 +9,8 @@ from typing import Literal
 
 import soundfile as sf
 
-from lumiere import GENERATED_PREFIX
-from lumiere.qlc.workspace import Workspace, q
+from qlc_show_designer import GENERATED_PREFIX
+from qlc_show_designer.qlc.workspace import Workspace, q
 
 
 @dataclass

@@ -15,8 +15,8 @@ from pathlib import Path
 
 import soundfile as sf
 
-from lumiere.audio.analysis import SongAnalysis
-from lumiere.compile_effects import (
+from qlc_show_designer.audio.analysis import SongAnalysis
+from qlc_show_designer.compile_effects import (
     ChaserSpec,
     EfxSpec,
     Placement,
@@ -25,10 +25,10 @@ from lumiere.compile_effects import (
     Translator,
     ms,
 )
-from lumiere.manifest import Allocator, Manifest, prepare_rebuild, reconcile
-from lumiere.plan.schema import Part, Plan, Song
-from lumiere.project import Companion
-from lumiere.qlc.functions import (
+from qlc_show_designer.manifest import Allocator, Manifest, prepare_rebuild, reconcile
+from qlc_show_designer.plan.schema import Part, Plan, Song
+from qlc_show_designer.project import Companion
+from qlc_show_designer.qlc.functions import (
     ChaserStep,
     EfxFixture,
     ShowItem,
@@ -39,9 +39,9 @@ from lumiere.qlc.functions import (
     add_scene,
     add_show,
 )
-from lumiere.qlc.workspace import Workspace
-from lumiere.rig.library import FixtureLibrary
-from lumiere.rig.model import RigModel, build_rig
+from qlc_show_designer.qlc.workspace import Workspace
+from qlc_show_designer.rig.library import FixtureLibrary
+from qlc_show_designer.rig.model import RigModel, build_rig
 
 KEEP_BACKUPS = 10
 _RANGE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*$")
@@ -113,7 +113,7 @@ class BuildReport:
         if len(shows) > 10:
             lines.append(f"and {len(shows) - 10} more show(s)")
         if self.detached:
-            lines.append("Re-attach a detached element to let lumiere regenerate it.")
+            lines.append("Re-attach a detached element to let qlc-show-designer regenerate it.")
         return "\n".join(lines)
 
 

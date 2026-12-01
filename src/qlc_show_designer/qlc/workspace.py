@@ -7,8 +7,8 @@ import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
 
-from lumiere import GENERATED_PREFIX
-from lumiere._xml import parse_workspace
+from qlc_show_designer import GENERATED_PREFIX
+from qlc_show_designer._xml import parse_workspace
 
 NS = "http://www.qlcplus.org/Workspace"
 ET.register_namespace("", NS)

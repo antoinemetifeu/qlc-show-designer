@@ -6,9 +6,9 @@ from pathlib import Path
 
 
 def default_cache_dir() -> Path:
-    """Per-user cache; override with LUMIERE_CACHE_DIR (read at call time)."""
+    """Per-user cache; override with QSD_CACHE_DIR (read at call time)."""
     return Path(
-        os.environ.get("LUMIERE_CACHE_DIR", "~/Library/Caches/lumiere/analysis")
+        os.environ.get("QSD_CACHE_DIR", "~/Library/Caches/qlc-show-designer/analysis")
     ).expanduser()
 
 

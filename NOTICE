@@ -1,4 +1,4 @@
-lumiere — AI-assisted light show design for QLC+ 5
+qlc-show-designer — AI-assisted light show design for QLC+ 5
 Copyright (C) 2026 Antoine Metifeu
 
 This program is free software: you can redistribute it and/or modify it under
@@ -14,5 +14,5 @@ Third-party material
   Apache License 2.0. It is used as test data only.
 - tests/data/ref_audio.wav is a synthetic click track generated for this
   project.
-- QLC+ itself and its fixture library are not distributed with lumiere; they
+- QLC+ itself and its fixture library are not distributed with qlc-show-designer; they
   are read from the user's own QLC+ installation.

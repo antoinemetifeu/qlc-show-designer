@@ -5,10 +5,10 @@ from __future__ import annotations
 import math
 import re
 
-from lumiere.plan.colors import BASE_COLORS, parse_color
-from lumiere.plan.schema import Position
-from lumiere.rig.fixture_def import Capability
-from lumiere.rig.model import Fixture
+from qlc_show_designer.plan.colors import BASE_COLORS, parse_color
+from qlc_show_designer.plan.schema import Position
+from qlc_show_designer.rig.fixture_def import Capability
+from qlc_show_designer.rig.model import Fixture
 
 __all__ = ["BASE_COLORS", "look_values", "parse_color", "scale_intensity", "shutter_open"]
 

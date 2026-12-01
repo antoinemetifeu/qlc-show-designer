@@ -1,13 +1,13 @@
 import numpy as np
 import pytest
 
-from lumiere.audio.analysis import (
+from qlc_show_designer.audio.analysis import (
     Correction,
     analyze_song,
     apply_corrections,
     summarize_analysis,
 )
-from lumiere.audio.structure import Section
+from qlc_show_designer.audio.structure import Section
 
 
 def test_click_120(click120):
@@ -33,7 +33,7 @@ def test_cache_hit(click120, tmp_path, monkeypatch):
 
 
 def test_allin1_absent_falls_back(click120, tmp_path, monkeypatch):
-    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: None)
+    monkeypatch.setattr("qlc_show_designer.audio.structure.analyze_structure", lambda p: None)
     a = analyze_song(click120, cache_dir=tmp_path / "cache")
     assert a.structure_source == "librosa"
 
@@ -60,12 +60,12 @@ def test_no_beat_long_enough(fixture, request):
 
 
 def test_fallback_not_cached_under_allin1_key(click120, tmp_path, monkeypatch):
-    from lumiere.audio import cache
-    from lumiere.audio.structure import Section
+    from qlc_show_designer.audio import cache
+    from qlc_show_designer.audio.structure import Section
 
     cache_dir = tmp_path / "cache"
-    monkeypatch.setattr("lumiere.audio.structure.allin1_available", lambda: True)
-    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: None)
+    monkeypatch.setattr("qlc_show_designer.audio.structure.allin1_available", lambda: True)
+    monkeypatch.setattr("qlc_show_designer.audio.structure.analyze_structure", lambda p: None)
     assert analyze_song(click120, cache_dir=cache_dir).structure_source == "librosa"
     assert cache.read_cache(cache_dir, cache.file_sha256(click120)) is None
     for marker in cache_dir.glob("*-allin1-failed.json"):
@@ -73,7 +73,7 @@ def test_fallback_not_cached_under_allin1_key(click120, tmp_path, monkeypatch):
 
     fake = ([0.0, 2.0], [Section(label="intro", start=0.0, end=10.0),
                          Section(label="verse", start=10.0, end=20.0)])
-    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: fake)
+    monkeypatch.setattr("qlc_show_designer.audio.structure.analyze_structure", lambda p: fake)
     a = analyze_song(click120, cache_dir=cache_dir)
     assert a.structure_source == "allin1"
     assert a.sections[0].start == 0 and a.sections[-1].end == pytest.approx(a.duration)
@@ -82,8 +82,8 @@ def test_fallback_not_cached_under_allin1_key(click120, tmp_path, monkeypatch):
 
 def test_default_cache_hit_when_allin1_not_installed(click120, tmp_path, monkeypatch):
     cache_dir = tmp_path / "cache"
-    monkeypatch.setattr("lumiere.audio.structure.allin1_available", lambda: False)
-    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: None)
+    monkeypatch.setattr("qlc_show_designer.audio.structure.allin1_available", lambda: False)
+    monkeypatch.setattr("qlc_show_designer.audio.structure.analyze_structure", lambda p: None)
     first = analyze_song(click120, cache_dir=cache_dir)
     monkeypatch.setattr("librosa.beat.beat_track", lambda *a, **k: pytest.fail("recalcul"))
     assert analyze_song(click120, cache_dir=cache_dir) == first
@@ -92,8 +92,8 @@ def test_default_cache_hit_when_allin1_not_installed(click120, tmp_path, monkeyp
 def test_installed_but_failing_allin1_is_not_retried_every_call(click120, tmp_path, monkeypatch):
     cache_dir = tmp_path / "cache"
     calls = []
-    monkeypatch.setattr("lumiere.audio.structure.allin1_available", lambda: True)
-    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: calls.append(p) or None)
+    monkeypatch.setattr("qlc_show_designer.audio.structure.allin1_available", lambda: True)
+    monkeypatch.setattr("qlc_show_designer.audio.structure.analyze_structure", lambda p: calls.append(p) or None)
     first = analyze_song(click120, cache_dir=cache_dir)
     assert len(calls) == 1
     assert analyze_song(click120, cache_dir=cache_dir) == first
@@ -103,17 +103,17 @@ def test_installed_but_failing_allin1_is_not_retried_every_call(click120, tmp_pa
 def test_allin1_installed_later_reanalyses(click120, tmp_path, monkeypatch):
     cache_dir = tmp_path / "cache"
     calls = []
-    monkeypatch.setattr("lumiere.audio.structure.allin1_available", lambda: False)
-    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: None)
+    monkeypatch.setattr("qlc_show_designer.audio.structure.allin1_available", lambda: False)
+    monkeypatch.setattr("qlc_show_designer.audio.structure.analyze_structure", lambda p: None)
     analyze_song(click120, cache_dir=cache_dir)
-    monkeypatch.setattr("lumiere.audio.structure.allin1_available", lambda: True)
-    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: calls.append(p) or None)
+    monkeypatch.setattr("qlc_show_designer.audio.structure.allin1_available", lambda: True)
+    monkeypatch.setattr("qlc_show_designer.audio.structure.analyze_structure", lambda p: calls.append(p) or None)
     analyze_song(click120, cache_dir=cache_dir)
     assert calls  # the extra went from absent to present: it is tried
 
 
 def test_cache_write_failure_keeps_analysis(click120, tmp_path, monkeypatch):
-    from lumiere.audio import cache
+    from qlc_show_designer.audio import cache
 
     def boom(*a, **k):
         raise OSError("disque en lecture seule")
@@ -124,7 +124,7 @@ def test_cache_write_failure_keeps_analysis(click120, tmp_path, monkeypatch):
 
 
 def test_cache_key_is_versioned(click120, tmp_path):
-    from lumiere.audio.analysis import ANALYSIS_VERSION
+    from qlc_show_designer.audio.analysis import ANALYSIS_VERSION
 
     assert ANALYSIS_VERSION == 5
     analyze_song(click120, cache_dir=tmp_path / "cache", use_allin1=False)
@@ -143,7 +143,7 @@ def test_kicks_empty_on_silence(silence3s, silence10s):
 
 
 def test_cache_versioned(click120, tmp_path):
-    from lumiere.audio.analysis import ANALYSIS_VERSION
+    from qlc_show_designer.audio.analysis import ANALYSIS_VERSION
 
     analyze_song(click120, cache_dir=tmp_path, use_allin1=False)
     assert any(f"-v{ANALYSIS_VERSION}" in p.name for p in tmp_path.iterdir())
@@ -152,7 +152,7 @@ def test_cache_versioned(click120, tmp_path):
 
 def test_default_cache_dir_from_env(click120, tmp_path, monkeypatch):
     target = tmp_path / "elsewhere"
-    monkeypatch.setenv("LUMIERE_CACHE_DIR", str(target))
+    monkeypatch.setenv("QSD_CACHE_DIR", str(target))
     analyze_song(click120, use_allin1=False)
     assert any(target.iterdir())
 
@@ -160,14 +160,14 @@ def test_default_cache_dir_from_env(click120, tmp_path, monkeypatch):
 def test_default_cache_dir_is_user_library(monkeypatch):
     from pathlib import Path
 
-    from lumiere.audio import cache
+    from qlc_show_designer.audio import cache
 
-    monkeypatch.delenv("LUMIERE_CACHE_DIR")
-    assert cache.default_cache_dir() == Path("~/Library/Caches/lumiere/analysis").expanduser()
+    monkeypatch.delenv("QSD_CACHE_DIR")
+    assert cache.default_cache_dir() == Path("~/Library/Caches/qlc-show-designer/analysis").expanduser()
 
 
 def _song(tmp_sections=None):
-    from lumiere.audio.analysis import SongAnalysis
+    from qlc_show_designer.audio.analysis import SongAnalysis
 
     secs = tmp_sections or [
         Section(label="intro", start=0.0, end=10.0),
@@ -280,7 +280,7 @@ def test_kicks_on_real_music():
 
 
 def _analysis(sections, **kw):
-    from lumiere.audio.analysis import SongAnalysis
+    from qlc_show_designer.audio.analysis import SongAnalysis
 
     base = dict(path="x.wav", duration=sections[-1][2], tempo=0.0, beats=[], downbeats=[],
                 sections=[Section(label=n, start=a, end=b) for n, a, b in sections],
@@ -290,7 +290,7 @@ def _analysis(sections, **kw):
 
 
 def test_repeated_labels_are_numbered_in_time_order():
-    from lumiere.audio.analysis import unique_labels
+    from qlc_show_designer.audio.analysis import unique_labels
 
     secs = [Section(label=n, start=i, end=i + 1)
             for i, n in enumerate(["intro", "verse", "chorus", "verse", "chorus", "bridge", "chorus"])]
@@ -307,11 +307,11 @@ def test_labels_unique_after_corrections():
 
 def test_analysis_labels_unique(click120, monkeypatch):
     sections = [Section(label=n, start=i * 10.0, end=(i + 1) * 10.0) for i, n in enumerate(["verse", "chorus", "verse"])]
-    monkeypatch.setattr("lumiere.audio.structure.allin1_available", lambda: True)
-    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: ([0.0, 2.0], sections))
+    monkeypatch.setattr("qlc_show_designer.audio.structure.allin1_available", lambda: True)
+    monkeypatch.setattr("qlc_show_designer.audio.structure.analyze_structure", lambda p: ([0.0, 2.0], sections))
     a = analyze_song(click120)
     assert [s.label for s in a.sections] == ["verse_1", "chorus", "verse_2"]
-    from lumiere.audio.analysis import ANALYSIS_VERSION
+    from qlc_show_designer.audio.analysis import ANALYSIS_VERSION
 
     assert ANALYSIS_VERSION == 5
 

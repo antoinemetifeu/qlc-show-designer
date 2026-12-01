@@ -6,16 +6,16 @@ import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from lumiere.rig.fixture_def import FixtureDef, parse_fixture_def
+from qlc_show_designer.rig.fixture_def import FixtureDef, parse_fixture_def
 
 
 def default_fixture_dirs() -> list[Path]:
-    """Definition folders: LUMIERE_FIXTURE_DIRS (separated by os.pathsep), otherwise QLC+'s own folders.
+    """Definition folders: QSD_FIXTURE_DIRS (separated by os.pathsep), otherwise QLC+'s own folders.
 
     Defaults cover macOS (app bundle and user folder), Linux (/usr/share/qlcplus, ~/.qlcplus) and
     Windows (C:\\QLC+\\Fixtures and %LOCALAPPDATA%\\QLC+\\Fixtures).
     """
-    override = os.environ.get("LUMIERE_FIXTURE_DIRS", "")
+    override = os.environ.get("QSD_FIXTURE_DIRS", "")
     if override.strip():
         return [Path(p).expanduser() for p in override.split(os.pathsep) if p.strip()]
     apps = sorted(Path("/Applications").glob("QLC+*.app"))

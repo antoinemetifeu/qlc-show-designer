@@ -39,7 +39,7 @@ Use these plain explanations with the user, in their language. Plan words (in co
 | Palette | the colours chosen for a show | `palette:` |
 | Busking | playing the lights live, by hand | QLC+ virtual console (later milestones) |
 | Timeline / Show (QLC+) | the track of the song with the lights placed along it | what `build` creates, one per song |
-| Detached | an element you edited by hand in QLC+; lumiere no longer overwrites it | `build` report, `reattach` |
+| Detached | an element you edited by hand in QLC+; qlc-show-designer no longer overwrites it | `build` report, `reattach` |
 | 3D view | QLC+'s visual simulation of the stage | where to check positions and rotations |
 | Haze / fog | mist that makes beams visible | not controlled by the plan; recommend for beam looks |
 

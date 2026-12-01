@@ -2,9 +2,9 @@
 <!DOCTYPE FixtureDefinition>
 <FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">
  <Creator>
-  <Name>lumiere tests</Name>
+  <Name>qlc-show-designer tests</Name>
   <Version>1</Version>
-  <Author>lumiere</Author>
+  <Author>qlc-show-designer</Author>
  </Creator>
  <Manufacturer>Test</Manufacturer>
  <Model>Test Wheel Strobe</Model>

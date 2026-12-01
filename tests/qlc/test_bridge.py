@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from lumiere.qlc.bridge import FunctionInfo, QlcBridge, QlcUnavailable, parse_functions
+from qlc_show_designer.qlc.bridge import FunctionInfo, QlcBridge, QlcUnavailable, parse_functions
 
 
 async def test_ping(fake_qlc):
@@ -90,8 +90,8 @@ async def test_http_without_websocket_is_unavailable(fake_qlc):
 
 
 def test_from_env(monkeypatch):
-    monkeypatch.setenv("LUMIERE_QLC_HOST", "10.0.0.5")
-    monkeypatch.setenv("LUMIERE_QLC_PORT", "1234")
+    monkeypatch.setenv("QSD_QLC_HOST", "10.0.0.5")
+    monkeypatch.setenv("QSD_QLC_PORT", "1234")
     b = QlcBridge.from_env()
     assert (b.host, b.port) == ("10.0.0.5", 1234)
 
@@ -121,9 +121,9 @@ async def test_load_project_http_error_is_not_the_w_message(fake_qlc, status):
 
 @pytest.mark.parametrize("value", ["abc", "0", "70000", ""])
 def test_invalid_port_env_is_an_english_error(monkeypatch, value):
-    monkeypatch.setenv("LUMIERE_QLC_PORT", value)
+    monkeypatch.setenv("QSD_QLC_PORT", value)
     if value == "":
         assert QlcBridge.from_env().port == 9999
         return
-    with pytest.raises(QlcUnavailable, match="LUMIERE_QLC_PORT must be a port number"):
+    with pytest.raises(QlcUnavailable, match="QSD_QLC_PORT must be a port number"):
         QlcBridge.from_env()

@@ -2,19 +2,19 @@
 
 import pytest
 
-from lumiere.audio.analysis import SongAnalysis
-from lumiere.audio.structure import Section
-from lumiere.plan.validate import validate_plan
-from lumiere.rig.model import build_rig
+from qlc_show_designer.audio.analysis import SongAnalysis
+from qlc_show_designer.audio.structure import Section
+from qlc_show_designer.plan.validate import validate_plan
+from qlc_show_designer.rig.model import build_rig
 from real_library import have_real_library
 from test_compile import POSITIONS, Setup
-from lumiere.rig.library import FixtureLibrary
+from qlc_show_designer.rig.library import FixtureLibrary
 
 
 @pytest.fixture(scope="module")
 def lib() -> FixtureLibrary:
     if not have_real_library():
-        pytest.skip("real fixture library unavailable (install QLC+ or set LUMIERE_FIXTURE_DIRS)")
+        pytest.skip("real fixture library unavailable (install QLC+ or set QSD_FIXTURE_DIRS)")
     return FixtureLibrary()
 
 

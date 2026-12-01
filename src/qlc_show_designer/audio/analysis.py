@@ -9,8 +9,8 @@ import numpy as np
 from scipy.ndimage import maximum_filter1d, uniform_filter1d
 from pydantic import BaseModel
 
-from lumiere.audio import cache, structure
-from lumiere.audio.structure import Section
+from qlc_show_designer.audio import cache, structure
+from qlc_show_designer.audio.structure import Section
 
 ANALYSIS_VERSION = 5
 """Bump when the analysis output changes: it is part of the cache key."""

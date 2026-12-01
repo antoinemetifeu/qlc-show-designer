@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from lumiere.qlc.functions import (
+from qlc_show_designer.qlc.functions import (
     ChaserStep, EfxFixture, add_chaser, add_efx, add_fixture_group, add_scene,
 )
-from lumiere.qlc.workspace import Workspace, q
+from qlc_show_designer.qlc.workspace import Workspace, q
 
 ROOT = Path(__file__).parent.parent.parent
 

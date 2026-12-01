@@ -4,11 +4,11 @@ from pathlib import Path
 
 
 class Companion:
-    """Folder `<project name>.lumiere/` next to the QLC+ project; created on first write."""
+    """Folder `<project name>.showdesigner/` next to the QLC+ project; created on first write."""
 
     def __init__(self, project: Path):
         self.project = Path(project)
-        self.dir = self.project.parent / f"{self.project.stem}.lumiere"
+        self.dir = self.project.parent / f"{self.project.stem}.showdesigner"
 
     @property
     def plan_path(self) -> Path:

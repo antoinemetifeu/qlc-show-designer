@@ -1,4 +1,4 @@
-"""MCP server "lumiere" (stdio): rig, song analysis, lighting plan, build, preview and QLC+ control."""
+"""MCP server "qlc-show-designer" (stdio): rig, song analysis, lighting plan, build, preview and QLC+ control."""
 
 from __future__ import annotations
 
@@ -16,20 +16,20 @@ import yaml
 from mcp.server.mcpserver import MCPServer
 from pydantic import ValidationError
 
-from lumiere.audio import analysis as audio_analysis
-from lumiere.audio.analysis import Correction, SongAnalysis
-from lumiere.compile import _parts, compile_project
-from lumiere.manifest import Allocator, Manifest, reattach as manifest_reattach
-from lumiere.plan import positions as pos_mod
-from lumiere.plan.effects import describe_effects
-from lumiere.plan.schema import Plan
-from lumiere.plan.validate import Problem, _pydantic_problems, format_problems, validate_plan as check_plan
-from lumiere.project import Companion
-from lumiere.qlc.bridge import FunctionInfo, QlcBridge, QlcUnavailable
-from lumiere.qlc.functions import ShowItem, ShowTrack, add_fixture_group, add_show
-from lumiere.qlc.workspace import Workspace, q
-from lumiere.rig.library import FixtureLibrary
-from lumiere.rig.model import (
+from qlc_show_designer.audio import analysis as audio_analysis
+from qlc_show_designer.audio.analysis import Correction, SongAnalysis
+from qlc_show_designer.compile import _parts, compile_project
+from qlc_show_designer.manifest import Allocator, Manifest, reattach as manifest_reattach
+from qlc_show_designer.plan import positions as pos_mod
+from qlc_show_designer.plan.effects import describe_effects
+from qlc_show_designer.plan.schema import Plan
+from qlc_show_designer.plan.validate import Problem, _pydantic_problems, format_problems, validate_plan as check_plan
+from qlc_show_designer.project import Companion
+from qlc_show_designer.qlc.bridge import FunctionInfo, QlcBridge, QlcUnavailable
+from qlc_show_designer.qlc.functions import ShowItem, ShowTrack, add_fixture_group, add_show
+from qlc_show_designer.qlc.workspace import Workspace, q
+from qlc_show_designer.rig.library import FixtureLibrary
+from qlc_show_designer.rig.model import (
     RigModel,
     build_rig,
     definitions_notice,
@@ -41,7 +41,7 @@ from lumiere.rig.model import (
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 INSTRUCTIONS = (
-    "lumiere lets you design light shows in QLC+ 5. Workflow: read_rig (fixtures, groups, positions; "
+    "qlc-show-designer lets you design light shows in QLC+ 5. Workflow: read_rig (fixtures, groups, positions; "
     "define_groups and define_positions if needed), analyze_song for each song (fix the parts with "
     "correct_structure), list_effects, then write the lighting plan as YAML with write_plan (it is validated: "
     "fix the problems it lists), build it into the QLC+ project, load_in_qlc, then play or preview a part. "
@@ -49,7 +49,7 @@ INSTRUCTIONS = (
     "Answer the user in their own language; tool output is in English — translate and explain it."
 )
 
-mcp = MCPServer("lumiere", instructions=INSTRUCTIONS)
+mcp = MCPServer("qlc-show-designer", instructions=INSTRUCTIONS)
 
 PREVIEW_PATH = "AI/_preview"
 PREVIEW_KEY = "_preview/show"

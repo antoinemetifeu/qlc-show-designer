@@ -6,7 +6,7 @@ import pytest
 
 import yaml
 
-from lumiere.mcp_server import (
+from qlc_show_designer.mcp_server import (
     analyze_song,
     build,
     correct_structure,
@@ -26,16 +26,16 @@ from lumiere.mcp_server import (
     validate_plan,
     write_plan,
 )
-from lumiere.manifest import Manifest
-from lumiere.project import Companion
-from lumiere.qlc.workspace import Workspace, q
+from qlc_show_designer.manifest import Manifest
+from qlc_show_designer.project import Companion
+from qlc_show_designer.qlc.workspace import Workspace, q
 
 
 @pytest.fixture(autouse=True)
 def env(data, tmp_path, monkeypatch):
-    monkeypatch.setenv("LUMIERE_FIXTURE_DIRS", str(data))
+    monkeypatch.setenv("QSD_FIXTURE_DIRS", str(data))
     monkeypatch.chdir(tmp_path)  # the analysis cache is relative to the current directory
-    monkeypatch.setattr("lumiere.audio.structure.analyze_structure", lambda p: None)  # All-In-One is slow
+    monkeypatch.setattr("qlc_show_designer.audio.structure.analyze_structure", lambda p: None)  # All-In-One is slow
 
 
 @pytest.fixture
@@ -80,13 +80,13 @@ async def test_analyze_song(click120):
 
 
 async def test_load_in_qlc_unavailable_message(project, monkeypatch):
-    monkeypatch.setenv("LUMIERE_QLC_PORT", "1")
+    monkeypatch.setenv("QSD_QLC_PORT", "1")
     msg = await load_in_qlc(str(project))
     assert "-w" in msg and "Traceback" not in msg
 
 
 async def test_list_play_stop(fake_qlc, monkeypatch):
-    monkeypatch.setenv("LUMIERE_QLC_PORT", str(fake_qlc.port))
+    monkeypatch.setenv("QSD_QLC_PORT", str(fake_qlc.port))
     fake_qlc.functions = {3: "Demo", 4: "Autre"}
     assert "Demo" in await list_qlc_functions()
     assert "started" in await play("AI/Demo/Demo")
@@ -98,20 +98,20 @@ async def test_list_play_stop(fake_qlc, monkeypatch):
 
 
 async def test_unavailable_everywhere(monkeypatch):
-    monkeypatch.setenv("LUMIERE_QLC_PORT", "1")
+    monkeypatch.setenv("QSD_QLC_PORT", "1")
     for out in (await list_qlc_functions(), await play("x"), await stop("x")):
         assert "-w" in out
 
 
 async def test_ambiguity_message_mentions_id(fake_qlc, monkeypatch):
-    monkeypatch.setenv("LUMIERE_QLC_PORT", str(fake_qlc.port))
+    monkeypatch.setenv("QSD_QLC_PORT", str(fake_qlc.port))
     fake_qlc.functions = {3: "Demo", 4: "Demo"}
     out = await play("Demo")
     assert "3, 4" in out and 'play("3")' in out
 
 
 async def test_clean_pipe_not_slash():
-    from lumiere.mcp_server import _clean
+    from qlc_show_designer.mcp_server import _clean
 
     assert _clean("a|b") == "a-b"
 
@@ -125,14 +125,14 @@ async def test_unsupported_audio_message(tmp_path):
 
 
 async def test_unavailable_exact_message(monkeypatch):
-    monkeypatch.setenv("LUMIERE_QLC_PORT", "1")
+    monkeypatch.setenv("QSD_QLC_PORT", "1")
     assert await list_qlc_functions() == (
         "QLC+ is not answering on 127.0.0.1:1. Start QLC+ with the -w option (web access enabled)."
     )
 
 
 async def test_load_in_qlc_exact_message(fake_qlc, reference_copy, monkeypatch):
-    monkeypatch.setenv("LUMIERE_QLC_PORT", str(fake_qlc.port))
+    monkeypatch.setenv("QSD_QLC_PORT", str(fake_qlc.port))
     fake_qlc.functions = {1: "A", 2: "B"}
     assert await load_in_qlc(str(reference_copy)) == (
         "Project loaded into QLC+ (2 functions). Warning: QLC+ keeps the file name it was "
@@ -163,10 +163,10 @@ async def test_tool_descriptions_english():
 def test_no_french_string_literals_in_src():
     import ast
 
-    import lumiere
+    import qlc_show_designer
 
     bad = []
-    for path in Path(lumiere.__file__).parent.rglob("*.py"):
+    for path in Path(qlc_show_designer.__file__).parent.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 hits = _french_hits(node.value)
@@ -256,8 +256,8 @@ async def test_define_positions_defaults_and_merge(project, tmp_path):
     target = tmp_path / "mh" / "mh.qxw"
     target.parent.mkdir()
     shutil.copy(project, target)
-    from lumiere.rig.library import FixtureLibrary
-    from lumiere.rig.model import build_rig
+    from qlc_show_designer.rig.library import FixtureLibrary
+    from qlc_show_designer.rig.model import build_rig
 
     text = target.read_text()
     text = text.replace("<Manufacturer>Generic</Manufacturer>", "<Manufacturer>Test</Manufacturer>", 1)
@@ -317,7 +317,7 @@ async def test_build_refuses_a_plan_with_errors(project, click120):
 
 
 async def test_preview_creates_then_replaces(fake_qlc, project, click120, monkeypatch):
-    monkeypatch.setenv("LUMIERE_QLC_PORT", str(fake_qlc.port))
+    monkeypatch.setenv("QSD_QLC_PORT", str(fake_qlc.port))
     await write_plan(str(project), plan_yaml(click120))
     assert "not built yet" in await preview(str(project), "ete-120", "part_1")
     await build(str(project))
@@ -355,7 +355,7 @@ async def test_preview_creates_then_replaces(fake_qlc, project, click120, monkey
 
 
 async def test_preview_shifts_a_late_part(fake_qlc, project, click120, monkeypatch):
-    monkeypatch.setenv("LUMIERE_QLC_PORT", str(fake_qlc.port))
+    monkeypatch.setenv("QSD_QLC_PORT", str(fake_qlc.port))
     await write_plan(str(project), plan_yaml(click120, part="10-20"))
     await build(str(project))
     await preview(str(project), "ete-120", "10-20")
@@ -367,7 +367,7 @@ async def test_preview_shifts_a_late_part(fake_qlc, project, click120, monkeypat
 
 
 async def test_load_in_qlc_stops_running_functions_first(fake_qlc, project, monkeypatch):
-    monkeypatch.setenv("LUMIERE_QLC_PORT", str(fake_qlc.port))
+    monkeypatch.setenv("QSD_QLC_PORT", str(fake_qlc.port))
     fake_qlc.functions = {1: "Show", 2: "Other"}
     fake_qlc.status = {1: "Running"}
     out = await load_in_qlc(str(project))
@@ -377,7 +377,7 @@ async def test_load_in_qlc_stops_running_functions_first(fake_qlc, project, monk
 
 
 async def test_stop_without_name_stops_everything(fake_qlc, monkeypatch):
-    monkeypatch.setenv("LUMIERE_QLC_PORT", str(fake_qlc.port))
+    monkeypatch.setenv("QSD_QLC_PORT", str(fake_qlc.port))
     fake_qlc.functions = {1: "A", 2: "B"}
     fake_qlc.status = {1: "Running", 2: "Running"}
     assert await stop() == "Stopped 2 running function(s)."
@@ -403,15 +403,15 @@ async def test_reattach(project, click120):
 async def test_missing_fixture_definitions_are_reported_first(project, click120, tmp_path, monkeypatch):
     empty = tmp_path / "no-fixtures"
     empty.mkdir()
-    monkeypatch.setenv("LUMIERE_FIXTURE_DIRS", str(empty))
+    monkeypatch.setenv("QSD_FIXTURE_DIRS", str(empty))
     out = await read_rig(str(project))
-    assert out.startswith("WARNING:") and "LUMIERE_FIXTURE_DIRS" in out and str(empty) in out
+    assert out.startswith("WARNING:") and "QSD_FIXTURE_DIRS" in out and str(empty) in out
     await write_plan(str(project), plan_yaml(click120))
     checked = await validate_plan(str(project))
-    assert "[warning] rig:" in checked and "LUMIERE_FIXTURE_DIRS" in checked
+    assert "[warning] rig:" in checked and "QSD_FIXTURE_DIRS" in checked
     assert "cannot check `static` on group `Ref Group`: fixture definitions not found" in checked
     built = await build(str(project))
-    assert built.startswith("WARNING:") and "LUMIERE_FIXTURE_DIRS" in built
+    assert built.startswith("WARNING:") and "QSD_FIXTURE_DIRS" in built
 
 
 async def test_pydantic_errors_are_readable(project, click120):

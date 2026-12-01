@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from lumiere.rig.library import FixtureLibrary
+from qlc_show_designer.rig.library import FixtureLibrary
 
 ROOT = Path(__file__).parent.parent
 DATA = Path(__file__).parent / "data"
@@ -20,7 +20,7 @@ from real_library import have_real_library  # noqa: E402
 @pytest.fixture(autouse=True)
 def _isolated_cache_dir(tmp_path_factory, monkeypatch):
     """Tests must never touch the real user cache."""
-    monkeypatch.setenv("LUMIERE_CACHE_DIR", str(tmp_path_factory.mktemp("user-cache")))
+    monkeypatch.setenv("QSD_CACHE_DIR", str(tmp_path_factory.mktemp("user-cache")))
 
 
 @pytest.fixture
@@ -35,10 +35,10 @@ def qxf() -> Path:
 
 @pytest.fixture
 def rock_rig():
-    from lumiere.rig.model import build_rig
+    from qlc_show_designer.rig.model import build_rig
 
     if not have_real_library():
-        pytest.skip("real fixture library unavailable (install QLC+ or set LUMIERE_FIXTURE_DIRS)")
+        pytest.skip("real fixture library unavailable (install QLC+ or set QSD_FIXTURE_DIRS)")
     return build_rig(ROOT / "examples/rigs/rock.qxw", FixtureLibrary())
 
 

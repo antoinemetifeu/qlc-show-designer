@@ -1,5 +1,5 @@
-from lumiere.rig.fixture_def import parse_fixture_def
-from lumiere.rig.library import FixtureLibrary
+from qlc_show_designer.rig.fixture_def import parse_fixture_def
+from qlc_show_designer.rig.library import FixtureLibrary
 
 
 def test_generic_rgb_modes(data):
@@ -29,27 +29,27 @@ def test_library_ignores_missing_dir(tmp_path):
 def test_default_dirs_env_override(monkeypatch, tmp_path):
     import os
 
-    from lumiere.rig.library import default_fixture_dirs
+    from qlc_show_designer.rig.library import default_fixture_dirs
 
-    monkeypatch.setenv("LUMIERE_FIXTURE_DIRS", f"{tmp_path}{os.pathsep}{tmp_path / 'b'}")
+    monkeypatch.setenv("QSD_FIXTURE_DIRS", f"{tmp_path}{os.pathsep}{tmp_path / 'b'}")
     assert default_fixture_dirs() == [tmp_path, tmp_path / "b"]
 
 
 def test_default_dirs_without_env(monkeypatch):
-    from lumiere.rig.library import default_fixture_dirs
+    from qlc_show_designer.rig.library import default_fixture_dirs
 
-    monkeypatch.delenv("LUMIERE_FIXTURE_DIRS", raising=False)
+    monkeypatch.delenv("QSD_FIXTURE_DIRS", raising=False)
     dirs = default_fixture_dirs()
     assert any(d.parts[-2:] == ("QLC+", "Fixtures") for d in dirs)
 
 
 def test_library_default_uses_env(monkeypatch, data):
-    monkeypatch.setenv("LUMIERE_FIXTURE_DIRS", str(data))
+    monkeypatch.setenv("QSD_FIXTURE_DIRS", str(data))
     assert FixtureLibrary().find("Generic", "Generic RGB") is not None
 
 
 def test_malformed_qxf_is_not_fatal(data, tmp_path, rig_in_accented_dir):
-    from lumiere.rig.model import build_rig
+    from qlc_show_designer.rig.model import build_rig
 
     text = (data / "Generic-Generic-RGB.qxf").read_text()
     assert 'Number="0"' in text
@@ -64,11 +64,11 @@ def test_malformed_qxf_is_not_fatal(data, tmp_path, rig_in_accented_dir):
 def test_fixture_dirs_use_os_pathsep_and_platform_defaults(monkeypatch, tmp_path):
     import os
 
-    from lumiere.rig.library import default_fixture_dirs
+    from qlc_show_designer.rig.library import default_fixture_dirs
 
-    monkeypatch.setenv("LUMIERE_FIXTURE_DIRS", os.pathsep.join([str(tmp_path / "a"), str(tmp_path / "b")]))
+    monkeypatch.setenv("QSD_FIXTURE_DIRS", os.pathsep.join([str(tmp_path / "a"), str(tmp_path / "b")]))
     assert default_fixture_dirs() == [tmp_path / "a", tmp_path / "b"]
-    monkeypatch.delenv("LUMIERE_FIXTURE_DIRS")
+    monkeypatch.delenv("QSD_FIXTURE_DIRS")
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     dirs = {str(d) for d in default_fixture_dirs()}
     assert "/usr/share/qlcplus/fixtures" in dirs

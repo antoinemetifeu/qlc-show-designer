@@ -60,16 +60,16 @@ class QlcBridge:
 
     @classmethod
     def from_env(cls) -> "QlcBridge":
-        raw_port = os.environ.get("LUMIERE_QLC_PORT", "").strip() or "9999"
+        raw_port = os.environ.get("QSD_QLC_PORT", "").strip() or "9999"
         try:
             port = int(raw_port)
             if not 0 < port < 65536:
                 raise ValueError
         except ValueError:
             raise QlcUnavailable(
-                f"LUMIERE_QLC_PORT must be a port number between 1 and 65535, got '{raw_port}'."
+                f"QSD_QLC_PORT must be a port number between 1 and 65535, got '{raw_port}'."
             ) from None
-        return cls(host=os.environ.get("LUMIERE_QLC_HOST", "127.0.0.1"), port=port)
+        return cls(host=os.environ.get("QSD_QLC_HOST", "127.0.0.1"), port=port)
 
     def _unavailable(self) -> QlcUnavailable:
         return QlcUnavailable(

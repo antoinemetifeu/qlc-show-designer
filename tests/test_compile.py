@@ -7,16 +7,16 @@ import pytest
 import soundfile as sf
 import yaml
 
-from lumiere.audio.analysis import SongAnalysis
-from lumiere.audio.structure import Section
-from lumiere.compile import BuildReport, compile_project
-from lumiere.manifest import Manifest
-from lumiere.plan.schema import Plan, Position
-from lumiere.plan.validate import validate_plan
-from lumiere.project import Companion
-from lumiere.qlc.workspace import Workspace, q
-from lumiere.rig.library import FixtureLibrary
-from lumiere.rig.model import build_rig
+from qlc_show_designer.audio.analysis import SongAnalysis
+from qlc_show_designer.audio.structure import Section
+from qlc_show_designer.compile import BuildReport, compile_project
+from qlc_show_designer.manifest import Manifest
+from qlc_show_designer.plan.schema import Plan, Position
+from qlc_show_designer.plan.validate import validate_plan
+from qlc_show_designer.project import Companion
+from qlc_show_designer.qlc.workspace import Workspace, q
+from qlc_show_designer.rig.library import FixtureLibrary
+from qlc_show_designer.rig.model import build_rig
 from real_library import have_real_library
 
 ROOT = Path(__file__).parent.parent
@@ -36,7 +36,7 @@ SETUPS = {  # plan -> (rig, song id, part names, part edges)
 @pytest.fixture(scope="module")
 def lib() -> FixtureLibrary:
     if not have_real_library():
-        pytest.skip("real fixture library unavailable (install QLC+ or set LUMIERE_FIXTURE_DIRS)")
+        pytest.skip("real fixture library unavailable (install QLC+ or set QSD_FIXTURE_DIRS)")
     return FixtureLibrary()
 
 
@@ -408,7 +408,7 @@ def test_strobe_only_fixtures_stay_dark_unless_strobed(tmp_path, lib):
 
 
 def test_blocked_song_with_pending_reattach_is_not_stale(tmp_path, lib):
-    from lumiere.manifest import reattach
+    from qlc_show_designer.manifest import reattach
     s = Setup(tmp_path, "rock_full")
     s.build(lib)
     key = "anthem/verse/Face/static"

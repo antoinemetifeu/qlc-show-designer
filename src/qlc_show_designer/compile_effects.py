@@ -1,6 +1,6 @@
 """Translate one part of a song (layers, look, accents) into function specs and show placements.
 
-Pure: nothing here touches the workspace. `lumiere.compile` allocates the IDs and writes the specs.
+Pure: nothing here touches the workspace. `qlc_show_designer.compile` allocates the IDs and writes the specs.
 """
 
 from __future__ import annotations
@@ -12,13 +12,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from lumiere.audio.analysis import SongAnalysis
-from lumiere.plan.colors import parse_color
-from lumiere.plan.effects import EFFECTS, EffectSpec
-from lumiere.plan.schema import Accent, Layer, Part, Plan, Position
-from lumiere.plan.validate import ABSOLUTE_STROBE_MAX_HZ
-from lumiere.render import look_values, scale_intensity, shutter_open
-from lumiere.rig.model import Fixture, RigModel
+from qlc_show_designer.audio.analysis import SongAnalysis
+from qlc_show_designer.plan.colors import parse_color
+from qlc_show_designer.plan.effects import EFFECTS, EffectSpec
+from qlc_show_designer.plan.schema import Accent, Layer, Part, Plan, Position
+from qlc_show_designer.plan.validate import ABSOLUTE_STROBE_MAX_HZ
+from qlc_show_designer.render import look_values, scale_intensity, shutter_open
+from qlc_show_designer.rig.model import Fixture, RigModel
 
 RGB = tuple[int, int, int]
 PULSE_HIT_BEATS = 0.125

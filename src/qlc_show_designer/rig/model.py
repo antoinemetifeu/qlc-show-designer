@@ -8,12 +8,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from lumiere._xml import child_text, local, parse_workspace
-from lumiere.rig.fixture_def import ChannelDef, FixtureDef
-from lumiere.rig.library import FixtureLibrary
+from qlc_show_designer._xml import child_text, local, parse_workspace
+from qlc_show_designer.rig.fixture_def import ChannelDef, FixtureDef
+from qlc_show_designer.rig.library import FixtureLibrary
 
 if TYPE_CHECKING:
-    from lumiere.qlc.workspace import Workspace
+    from qlc_show_designer.qlc.workspace import Workspace
 
 _HEX = re.compile(r"#[0-9a-fA-F]{6}$")
 _COLOR_SLOT_PRESETS = {"ColorMacro", "ColorWheel"}
@@ -62,7 +62,7 @@ def definitions_notice(rig: RigModel) -> str | None:
     return (
         f"{missing} of {total} fixtures have no definition (.qxf), so their capabilities are unknown. "
         f"Folders searched: {rig.searched or 'none'}. "
-        "Set LUMIERE_FIXTURE_DIRS to the folder(s) that hold your QLC+ fixture definitions "
+        "Set QSD_FIXTURE_DIRS to the folder(s) that hold your QLC+ fixture definitions "
         "(separate several with the OS path separator: ':' on macOS/Linux, ';' on Windows), then restart the MCP server."
     )
 

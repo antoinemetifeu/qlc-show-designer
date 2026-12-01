@@ -1,4 +1,4 @@
-from lumiere.rig.model import Group, build_rig, summarize_rig
+from qlc_show_designer.rig.model import Group, build_rig, summarize_rig
 
 
 def test_build_rig(rig_in_accented_dir, library):
@@ -51,10 +51,10 @@ def test_fractional_positions_and_rotations_are_rounded_not_zeroed(tmp_path, lib
 
 
 def test_definitions_notice_when_most_are_missing(rig_in_accented_dir, library, tmp_path):
-    from lumiere.rig.library import FixtureLibrary
-    from lumiere.rig.model import definitions_notice
+    from qlc_show_designer.rig.library import FixtureLibrary
+    from qlc_show_designer.rig.model import definitions_notice
 
     assert definitions_notice(build_rig(rig_in_accented_dir, library)) is None  # one of seven
     empty = FixtureLibrary([tmp_path / "nothing"])
     notice = definitions_notice(build_rig(rig_in_accented_dir, empty))
-    assert notice and "LUMIERE_FIXTURE_DIRS" in notice and str(tmp_path / "nothing") in notice
+    assert notice and "QSD_FIXTURE_DIRS" in notice and str(tmp_path / "nothing") in notice

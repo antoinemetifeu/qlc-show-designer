@@ -6,8 +6,8 @@ from pathlib import Path
 
 import yaml
 
-from lumiere.plan.schema import Position
-from lumiere.rig.model import RigModel
+from qlc_show_designer.plan.schema import Position
+from qlc_show_designer.rig.model import RigModel
 
 Positions = dict[str, dict[str, Position]]
 

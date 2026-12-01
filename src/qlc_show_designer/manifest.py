@@ -10,8 +10,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from lumiere import GENERATED_PREFIX
-from lumiere.qlc.workspace import Workspace, q
+from qlc_show_designer import GENERATED_PREFIX
+from qlc_show_designer.qlc.workspace import Workspace, q
 
 
 @dataclass

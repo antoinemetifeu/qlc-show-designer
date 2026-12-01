@@ -5,3 +5,4 @@ __pycache__/
 *.bak.qxw
 .DS_Store
 *.lumiere/
+.claude/settings.local.json

@@ -1,0 +1,18 @@
+lumiere — AI-assisted light show design for QLC+ 5
+Copyright (C) 2026 Antoine Metifeu
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See LICENSE.
+
+Third-party material
+--------------------
+
+- tests/data/Generic-Generic-RGB.qxf is a fixture definition copied from the
+  QLC+ project (https://github.com/mcallegari/qlcplus), licensed under the
+  Apache License 2.0. It is used as test data only.
+- tests/data/ref_audio.wav is a synthetic click track generated for this
+  project.
+- QLC+ itself and its fixture library are not distributed with lumiere; they
+  are read from the user's own QLC+ installation.

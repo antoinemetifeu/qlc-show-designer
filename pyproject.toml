@@ -5,6 +5,9 @@ description = "MCP server and tools to design concert light shows in QLC+ 5"
 authors = [
     { name = "Antoine Metifeu", email = "13207099+antoinemetifeu@users.noreply.github.com" }
 ]
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.12"
 dependencies = [
     "httpx>=0.29.0",

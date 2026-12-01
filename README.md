@@ -120,6 +120,18 @@ uv run pytest -q
 
 Some tests need QLC+'s fixture library and are skipped without it; one downloads a librosa example song (skipped offline). Design notes and plans under `docs/` are written in French.
 
+## Related projects
+
+Other people are connecting AI assistants to lighting and QLC+; have a look at them too:
+
+- [guac395/qlc-plus-mcp](https://github.com/guac395/qlc-plus-mcp) — MCP server to control QLC+ from Claude Desktop, workspace generation.
+- [infrafast/QLCPlus-MCP](https://github.com/infrafast/QLCPlus-MCP) — MCP server for QLC+.
+- [Adev-io/my-lil-qlc-mcp](https://github.com/Adev-io/my-lil-qlc-mcp) — agent-driven QLC+ 4 stack with a JSON show generator.
+- [gatordevin/dj-lights](https://github.com/gatordevin/dj-lights) — music-following DMX shows with a web 3D stage and QLC+ export.
+- [bawaaaaah/light-mcp-server](https://github.com/bawaaaaah/light-mcp-server) — Art-Net/sACN lighting with MIDI, QLC+ import and MCP.
+
+qlc-show-designer focuses on *designing* a show for an existing QLC+ rig: music analysis, a readable lighting plan with dynamics, genre-aware design guidance, strobe safety and protection of hand edits.
+
 ## Licence
 
 GPL-3.0-or-later — see [LICENSE](LICENSE) and [NOTICE](NOTICE). QLC+ is a separate project by Massimo Callegari and contributors; qlc-show-designer only talks to it.
